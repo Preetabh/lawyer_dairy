@@ -21,18 +21,10 @@ let lastTime = 0;
 
 function dispatchToast(type: ToastType, message: string, title?: string, duration?: number) {
   if (typeof window === 'undefined' || !message?.trim()) return;
-  const cleanMsg = message.trim();
-  const dedupeKey = `${type}::${cleanMsg}`;
-  const now = Date.now();
-  // Prevent duplicate identical toasts within 1.2s
-  if (dedupeKey === lastKey && now - lastTime < 1200) return;
-  lastKey = dedupeKey;
-  lastTime = now;
-
   const detail: ToastPayload = {
     id: nextToastId++,
     type,
-    message: cleanMsg,
+    message: message.trim(),
     title,
     duration: duration ?? (type === 'error' || type === 'warning' ? 4600 : 3200)
   };
@@ -95,7 +87,13 @@ export function Toaster() {
   useEffect(() => {
     const handler = (e: Event) => {
       const payload = (e as CustomEvent<ToastPayload>).detail;
-      if (!payload) return;
+      if (!payload || !payload.message?.trim()) return;
+
+      const dedupeKey = `${payload.type}::${payload.message.trim()}`;
+      const now = Date.now();
+      if (dedupeKey === lastKey && now - lastTime < 1200) return;
+      lastKey = dedupeKey;
+      lastTime = now;
 
       setItems((prev) => {
         const next = [payload, ...prev.filter((x) => !x.closing)].slice(0, 3);
