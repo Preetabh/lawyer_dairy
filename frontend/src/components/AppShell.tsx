@@ -53,8 +53,9 @@ const MOBILE_TABS = [
   { href: '/fees', labelEn: 'Fees', labelHi: 'फीस', icon: IndianRupee }
 ];
 
-// Compact 2-column grid inside the top-right three-dot menu (Missed Dates lives inside Day Board!)
+// Compact 2×3 grid inside the top-right three-dot menu (Missed inside Day Board; Disposed has its own section!)
 const MENU_TILES: QuickTile[] = [
+  { href: '/disposed', labelEn: 'Disposed', labelHi: 'निस्तारित केस', icon: CheckCircle2, tone: 'green' },
   { href: '/clients', labelEn: 'Clients', labelHi: 'मुवक्किल', icon: Users, tone: 'green' },
   { href: '/handbook', labelEn: 'Handbook', labelHi: 'हैंडबुक', icon: BookOpen, tone: 'gold' },
   { href: '/import', labelEn: 'Import Data', labelHi: 'डेटा इम्पोर्ट', icon: FileSpreadsheet, tone: 'gold' },
@@ -270,10 +271,10 @@ export function AppShell({
                                 setMenuOpen(false);
                                 setTimeout(() => window.print(), 120);
                               }}
-                              className={`col-span-2 flex items-center gap-3 rounded-[16px] border px-3 py-2.5 text-left min-h-[50px] transition active:scale-[0.98] ${styles.box}`}
+                              className={`flex flex-col items-start gap-2 rounded-[16px] border p-3 text-left min-h-[72px] transition active:scale-[0.97] ${styles.box}`}
                             >
                               <span
-                                className={`w-8 h-8 rounded-[10px] flex items-center justify-center shrink-0 ${styles.icon}`}
+                                className={`w-8 h-8 rounded-[10px] flex items-center justify-center ${styles.icon}`}
                               >
                                 <Icon className="w-4 h-4" />
                               </span>

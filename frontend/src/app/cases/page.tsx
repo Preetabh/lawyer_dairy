@@ -331,7 +331,12 @@ function CasesContent() {
     const params = new URLSearchParams();
     if (query.trim()) params.set('q', query.trim());
     if (courtFilter) params.set('court', courtFilter);
-    if (statusFilter) params.set('status', statusFilter);
+    if (statusFilter) {
+      params.set('status', statusFilter);
+    } else {
+      // Keep Disposed records strictly separate on /disposed
+      params.set('excludeDisposed', '1');
+    }
 
     const casesPath = `/cases?${params.toString()}`;
     const cachedCases = getCachedData<{ cases: CaseRow[] }>(casesPath);
@@ -516,7 +521,7 @@ function CasesContent() {
           Cases
         </h1>
         <p className="text-[var(--text-small)] text-[#C9A24B] tabular-nums truncate leading-tight">
-          {cases.length} in your diary
+          {cases.length} active record{cases.length === 1 ? '' : 's'}
         </p>
       </div>
 
@@ -626,11 +631,10 @@ function CasesContent() {
                 value={statusFilter}
                 onChange={setStatusFilter}
                 options={[
-                  { value: '', label: 'All Statuses' },
+                  { value: '', label: 'All Running' },
                   'Active',
                   'Adjourned',
-                  'Stay',
-                  'Disposed'
+                  'Stay'
                 ]}
               />
             </div>
@@ -703,8 +707,7 @@ function CasesContent() {
             { value: '', label: 'All' },
             { value: 'Active', label: 'Active' },
             { value: 'Adjourned', label: 'Adjourned' },
-            { value: 'Stay', label: 'Stay' },
-            { value: 'Disposed', label: 'Disposed' }
+            { value: 'Stay', label: 'Stay' }
           ] as const
         ).map((chip) => {
           const active = statusFilter === chip.value;
@@ -719,6 +722,14 @@ function CasesContent() {
             </button>
           );
         })}
+        <span className="h-6 w-px bg-[#DCE1EA] shrink-0 mx-0.5" aria-hidden="true" />
+        <Link
+          href="/disposed"
+          className="inline-flex items-center gap-1.5 min-h-[44px] px-3 rounded-full border border-[#15803D]/35 bg-[#15803D]/10 text-[#15803D] text-[var(--text-small)] font-semibold whitespace-nowrap shrink-0 hover:bg-[#15803D]/15 transition"
+        >
+          <CheckCircle2 className="w-4 h-4 shrink-0" />
+          Disposed
+        </Link>
       </div>
 
       {error && (

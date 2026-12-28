@@ -201,7 +201,7 @@ router.get('/calendar', async (req, res, next) => {
 // GET /api/cases (with deep search & filters)
 router.get('/', async (req, res, next) => {
   try {
-    const { q, court, status, stage, priority, from, to } = req.query;
+    const { q, court, status, excludeDisposed, stage, priority, from, to } = req.query;
     const filter = { owner: req.user._id };
 
     if (q && q.trim()) {
@@ -220,7 +220,11 @@ router.get('/', async (req, res, next) => {
       ];
     }
     if (court) filter.court = court;
-    if (status) filter.status = status;
+    if (status) {
+      filter.status = status;
+    } else if (excludeDisposed === '1' || excludeDisposed === 'true') {
+      filter.status = { $ne: 'Disposed' };
+    }
     if (stage) filter.stage = stage;
     if (priority) filter.priority = priority;
     if (from || to) {
@@ -229,9 +233,14 @@ router.get('/', async (req, res, next) => {
       if (to) filter.nextHearingDate.$lte = endOfDay(to);
     }
 
+    const sortSpec =
+      status === 'Disposed'
+        ? { disposalDate: -1, updatedAt: -1 }
+        : { nextHearingDate: 1, updatedAt: -1 };
+
     const cases = await Case.find(filter)
       .populate('client', 'name phone email')
-      .sort({ nextHearingDate: 1, updatedAt: -1 });
+      .sort(sortSpec);
 
     const caseIds = cases.map((c) => c._id);
     const feeAgg = await FeeTransaction.aggregate([
