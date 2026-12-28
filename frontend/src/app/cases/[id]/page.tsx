@@ -411,37 +411,32 @@ export default function CaseDetailPage() {
   const rollPaidNum = Number(rollForm.feePaid) || 0;
   const rollPendingNow = Math.max(0, rollChargedNum - rollPaidNum);
 
-  return (
-    <AppShell>
-      {/* Minimal Top Bar — Circular Back, Dispose Pill & Circular Delete */}
-      <div className="mb-3 flex items-center justify-between gap-2">
+  const caseTopBar = (
+    <div className="flex items-center justify-between gap-1.5 w-full min-w-0">
+      <div className="flex items-center gap-2 min-w-0 flex-1">
         <Link
           href="/cases"
           aria-label="Back to Cases"
-          className="w-11 h-11 rounded-full bg-white border border-[#DCE1EA] text-[#1B2A4A] flex items-center justify-center shadow-sm active:scale-95 transition"
+          className="min-w-[44px] min-h-[44px] rounded-full bg-[#24375E] hover:bg-[#2F4674] border border-white/15 text-white flex items-center justify-center shrink-0 transition"
         >
           <ArrowLeft className="w-5 h-5" />
         </Link>
-        <div className="flex items-center gap-2">
-          {item.status !== 'Disposed' && (
-            <button
-              onClick={handleDisposeCase}
-              className="inline-flex items-center gap-1.5 rounded-full border border-[#15803D]/35 bg-[#15803D]/10 px-4 min-h-[44px] text-[var(--text-small)] font-semibold text-[#15803D] hover:bg-[#15803D]/15 transition"
-            >
-              <CheckCircle2 className="w-4 h-4" /> Mark Disposed
-            </button>
+        <div className="min-w-0 leading-tight">
+          <div className="text-[var(--text-table)] font-semibold text-white truncate tabular-nums leading-tight">
+            {item.caseNumber}
+          </div>
+          {item.court && (
+            <div className="text-[var(--text-small)] text-[#C9A24B] truncate leading-tight">
+              {item.court}
+            </div>
           )}
-          <button
-            onClick={handleDeleteCase}
-            className="w-11 h-11 rounded-full border border-[#B91C1C]/30 bg-white text-[#B91C1C] flex items-center justify-center shadow-sm hover:bg-[#B91C1C]/10 transition"
-            aria-label="Delete case"
-            title="Delete case"
-          >
-            <Trash2 className="w-4 h-4" />
-          </button>
         </div>
       </div>
+    </div>
+  );
 
+  return (
+    <AppShell topBarContent={caseTopBar}>
       {error && (
         <div className="mb-3 flex items-center gap-2 rounded-[8px] border border-[#B91C1C]/30 bg-[#B91C1C]/10 px-3 py-2 text-[var(--text-table)] text-[#B91C1C]">
           <AlertCircle className="w-4 h-4 shrink-0" />
@@ -455,78 +450,76 @@ export default function CaseDetailPage() {
         </div>
       )}
 
-      {/* Reference-Inspired Executive Gradient Hero Card */}
-      <div className="nl-hero-card p-5 mb-4">
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <h1 className="text-[var(--text-title)] font-semibold text-white leading-snug">
-              {item.title}
-            </h1>
-            <div className="text-[var(--text-table)] text-white/80 mt-0.5 tabular-nums">
-              {item.caseNumber}
-              {item.court ? ` · ${item.court}` : ''}
-            </div>
+      {/* Sleek Compact Gradient Hero Card (Case No. & Court live in Navy top bar) */}
+      <div className="nl-hero-card p-3.5 sm:p-5 mb-3">
+        <h1 className="text-[var(--text-heading)] sm:text-[var(--text-title)] font-semibold text-white leading-snug">
+          {item.title}
+        </h1>
+
+        {/* Compact Status / Stage / Date Pills + Right-Aligned Dispose Action */}
+        <div className="flex items-end justify-between gap-2 mt-2.5">
+          <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 border border-white/25 px-2.5 py-0.5 text-[var(--text-small)] font-semibold text-white whitespace-nowrap">
+              <span
+                className="w-1.5 h-1.5 rounded-full shrink-0"
+                style={{
+                  backgroundColor:
+                    item.status === 'Disposed'
+                      ? '#4ADE80'
+                      : item.status === 'Stay'
+                      ? '#F87171'
+                      : item.status === 'Adjourned'
+                      ? '#FBBF24'
+                      : '#60A5FA'
+                }}
+              />
+              {item.status}
+            </span>
+            <span className="inline-flex items-center rounded-full bg-white/15 border border-white/20 px-2.5 py-0.5 text-[var(--text-small)] font-normal text-white whitespace-nowrap">
+              {item.stage}
+            </span>
+            <span className="inline-flex items-center rounded-full bg-white/15 border border-white/20 px-2.5 py-0.5 text-[var(--text-small)] font-normal text-white tabular-nums whitespace-nowrap">
+              {item.nextHearingDate
+                ? `${item.status === 'Disposed' ? 'Last' : 'Next'}: ${new Date(
+                    item.nextHearingDate
+                  ).toLocaleDateString('en-IN', {
+                    day: '2-digit',
+                    month: 'short',
+                    year: '2-digit'
+                  })}`
+                : 'No date set'}
+            </span>
           </div>
-          {item.cnr && (
-            <a
-              href="https://services.ecourts.gov.in/ecourtindia_v6/"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="shrink-0 inline-flex items-center gap-1 rounded-full bg-white/15 hover:bg-white/25 border border-white/25 px-3 py-1.5 text-[var(--text-small)] font-semibold text-white min-h-[44px] transition"
-              title="Verify CNR on official eCourts portal"
+
+          {item.status !== 'Disposed' && (
+            <button
+              type="button"
+              onClick={handleDisposeCase}
+              aria-label="Mark Disposed"
+              title="Mark Disposed"
+              className="shrink-0 min-h-[44px] px-3 rounded-full bg-[#15803D] hover:bg-[#166534] border border-white/20 text-white inline-flex items-center justify-center gap-1.5 text-[var(--text-small)] font-semibold shadow-sm active:scale-95 transition whitespace-nowrap"
             >
-              eCourts <ExternalLink className="w-3.5 h-3.5 text-[#C9A24B]" />
-            </a>
+              <CheckCircle2 className="w-4 h-4 shrink-0" />
+              <span>Dispose</span>
+            </button>
           )}
         </div>
 
-        {/* Translucent Glass Status Pills */}
-        <div className="flex flex-wrap items-center gap-2 mt-3.5">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 border border-white/25 px-3 py-1 text-[var(--text-small)] font-semibold text-white">
-            <span
-              className="w-2 h-2 rounded-full"
-              style={{
-                backgroundColor:
-                  item.status === 'Disposed'
-                    ? '#4ADE80'
-                    : item.status === 'Stay'
-                    ? '#F87171'
-                    : item.status === 'Adjourned'
-                    ? '#FBBF24'
-                    : '#60A5FA'
-              }}
-            />
-            {item.status}
-          </span>
-          <span className="inline-flex items-center rounded-full bg-white/15 border border-white/20 px-3 py-1 text-[var(--text-small)] font-normal text-white">
-            {item.stage}
-          </span>
-          <span className="inline-flex items-center rounded-full bg-white/15 border border-white/20 px-3 py-1 text-[var(--text-small)] font-normal text-white tabular-nums">
-            {item.nextHearingDate
-              ? `Next: ${new Date(item.nextHearingDate).toLocaleDateString('en-IN', {
-                  day: '2-digit',
-                  month: 'short',
-                  year: '2-digit'
-                })}`
-              : 'No date set'}
-          </span>
-        </div>
-
-        <div className="mt-3 pt-3 border-t border-white/15 flex flex-wrap items-center justify-between gap-2 text-[var(--text-small)] text-white/90">
-          <span>
+        <div className="mt-2.5 pt-2.5 border-t border-white/15 flex items-center justify-between gap-2 text-[var(--text-small)] text-white/90">
+          <span className="truncate">
             Client:{' '}
             <strong className="font-semibold text-white">
               {item.client?.name || item.partyNames || '—'}
             </strong>
           </span>
-          <span className="font-semibold tabular-nums text-[#C9A24B]">
+          <span className="font-semibold tabular-nums text-[#C9A24B] shrink-0 whitespace-nowrap">
             {due > 0 ? `Due ${formatINR(due)}` : 'Fee Settled'}
           </span>
         </div>
       </div>
 
-      {/* 4 Big Circular Quick-Action Buttons (Exact serene UX from reference!) */}
-      <div className="grid grid-cols-4 gap-2 mb-4 px-1">
+      {/* 4 Big Circular Quick-Action Buttons */}
+      <div className="grid grid-cols-4 gap-2 mb-3 px-1">
         {phone ? (
           <a href={`tel:${phone}`} className="flex flex-col items-center gap-1.5 group">
             <span className="nl-circle-action group-hover:bg-[#1B2A4A] group-hover:text-white">
@@ -620,8 +613,8 @@ export default function CaseDetailPage() {
         </div>
       )}
 
-      {/* Segmented Pill Tab Bar — Exact serene reference rhythm */}
-      <div className="grid grid-cols-4 gap-1 bg-white border border-[#DCE1EA] rounded-full p-1 mb-4 shadow-sm">
+      {/* Segmented Pill Tab Bar — Auto-fit widths so "Hearings 1" never truncates */}
+      <div className="flex items-center gap-1 bg-white border border-[#DCE1EA] rounded-full p-1 mb-4 shadow-sm overflow-x-auto no-scrollbar">
         {(
           [
             { key: 'overview', label: 'Overview', count: null },
@@ -636,13 +629,13 @@ export default function CaseDetailPage() {
               key={key}
               type="button"
               onClick={() => setActiveTab(key)}
-              className={`min-h-[44px] px-1.5 rounded-full text-[var(--text-small)] font-semibold transition inline-flex items-center justify-center gap-1 truncate tabular-nums ${
+              className={`flex-auto min-h-[44px] px-2.5 sm:px-4 rounded-full text-[var(--text-small)] font-semibold transition inline-flex items-center justify-center gap-1 whitespace-nowrap shrink-0 tabular-nums ${
                 active
                   ? 'bg-[#1B2A4A] text-white shadow-sm'
                   : 'text-[#4B5563] hover:text-[#1B2A4A]'
               }`}
             >
-              <span className="truncate">{label}</span>
+              <span>{label}</span>
               {count !== null && count > 0 && (
                 <span
                   className={`inline-flex items-center justify-center min-w-[1.25rem] h-[1.25rem] px-1 rounded-full text-[var(--text-small)] leading-none ${
@@ -734,14 +727,9 @@ export default function CaseDetailPage() {
                 </span>
                 <div className="min-w-0">
                   <div className="text-[var(--text-small)] text-[#4B5563]">CNR Number</div>
-                  <a
-                    href="https://services.ecourts.gov.in/ecourtindia_v6/"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 text-[var(--text-table)] font-semibold text-[#2563EB] hover:underline tabular-nums"
-                  >
-                    {item.cnr} <ExternalLink className="w-3.5 h-3.5" />
-                  </a>
+                  <div className="text-[var(--text-table)] font-semibold text-[#1B2A4A] tabular-nums break-all">
+                    {item.cnr}
+                  </div>
                 </div>
               </div>
             )}

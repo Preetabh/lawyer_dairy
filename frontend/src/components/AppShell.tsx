@@ -81,10 +81,10 @@ export function AppShell({
 
   useEffect(() => {
     const savedSize = localStorage.getItem('cr_font_size');
-    if (savedSize === 'sm' || savedSize === 'md' || savedSize === 'lg') {
+    if (savedSize === 'xs' || savedSize === 'sm' || savedSize === 'md' || savedSize === 'lg') {
       document.documentElement.dataset.fontSize = savedSize;
     } else {
-      document.documentElement.dataset.fontSize = 'md';
+      document.documentElement.dataset.fontSize = 'sm';
     }
   }, []);
 

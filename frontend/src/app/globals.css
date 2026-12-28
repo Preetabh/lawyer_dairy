@@ -12,13 +12,21 @@
 }
 
 @layer base {
-  /* Slightly tighter comfortable default (15px base) while honoring 13px min & 16px input rules */
+  /* Default A− (14px root) for compact, crisp readability across screens */
   html {
-    font-size: 93.75%;
+    font-size: 87.5%;
     scroll-behavior: auto;
   }
 
-  /* A− / A / A+ switcher */
+  /* A−− / A− / A / A+ switcher (keeps inputs 16px and minimum text floor >= 13px) */
+  html[data-font-size='xs'] {
+    font-size: 81.25%;
+    --text-title: clamp(1.2rem, 1.1rem + 0.6vw, 1.55rem);
+    --text-heading: clamp(1.0625rem, 1rem + 0.3vw, 1.25rem);
+    --text-table: 1rem;
+    --text-small: 1rem;
+    --text-control: 1.2308rem;
+  }
   html[data-font-size='sm'] {
     font-size: 87.5%;
     --text-table: 0.9286rem;
@@ -506,6 +514,51 @@
   }
 }
 
+@keyframes nl-toast-in {
+  0% {
+    opacity: 0;
+    transform: translateY(-28px) scale(0.92);
+  }
+  65% {
+    opacity: 1;
+    transform: translateY(3px) scale(1.01);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes nl-toast-out {
+  0% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-18px) scale(0.95);
+  }
+}
+
+@keyframes nl-toast-progress {
+  0% {
+    transform: scaleX(1);
+  }
+  100% {
+    transform: scaleX(0);
+  }
+}
+
+.animate-nl-toast-in {
+  animation: nl-toast-in 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, opacity;
+}
+
+.animate-nl-toast-out {
+  animation: nl-toast-out 210ms cubic-bezier(0.4, 0, 1, 1) forwards;
+  will-change: transform, opacity;
+}
+
 .animate-nl-indeterminate {
   animation: nl-indeterminate 1.15s cubic-bezier(0.4, 0, 0.2, 1) infinite;
   will-change: transform;
@@ -544,7 +597,9 @@
   .animate-nl-expand,
   .animate-nl-step,
   .nl-fab,
-  .animate-nl-indeterminate {
+  .animate-nl-indeterminate,
+  .animate-nl-toast-in,
+  .animate-nl-toast-out {
     animation: none !important;
   }
   *,

@@ -5,6 +5,7 @@ import './globals.css';
 import { AuthProvider } from '@/context/AuthContext';
 import { LanguageProvider } from '@/context/LanguageContext';
 import { TopProgressBar } from '@/components/TopProgressBar';
+import { Toaster } from '@/components/Toaster';
 import { PwaRegister } from '@/components/PwaManager';
 
 // English typography: Inter (weights 400 and 600 only)
@@ -54,12 +55,15 @@ export default function RootLayout({
   return (
     <html
       lang="en"
+      data-font-size="sm"
+      suppressHydrationWarning
       className={`${inter.variable} ${notoSansDevanagari.variable}`}
     >
       <body className="font-sans">
         <Suspense fallback={null}>
           <TopProgressBar />
         </Suspense>
+        <Toaster />
         <PwaRegister />
         <LanguageProvider>
           <AuthProvider>{children}</AuthProvider>

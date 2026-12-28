@@ -114,6 +114,50 @@ function emit(name: 'nl:api-start' | 'nl:api-end') {
   }
 }
 
+function emitToast(type: 'success' | 'error' | 'warning' | 'info', message: string) {
+  if (typeof window === 'undefined' || !message?.trim()) return;
+  window.dispatchEvent(
+    new CustomEvent('nl:toast', {
+      detail: {
+        id: Date.now() + Math.floor(Math.random() * 1000),
+        type,
+        message: message.trim(),
+        duration: type === 'error' || type === 'warning' ? 4600 : 3200
+      }
+    })
+  );
+}
+
+function mutationSuccessMessage(method: string, path: string, payload: any): string | null {
+  const clean = path.split('?')[0];
+  if (payload && typeof payload === 'object' && typeof payload.message === 'string' && payload.message.trim()) {
+    return payload.message.trim();
+  }
+  if (clean === '/auth/login') return 'Signed in successfully';
+  if (clean === '/auth/register') return 'Account created!';
+  if (clean === '/auth/profile') return 'Profile & settings saved';
+  if (clean === '/auth/avatar') return method === 'DELETE' ? 'Profile photo removed' : 'Profile photo updated';
+  if (clean === '/auth/verify-otp') return 'OTP verified';
+  if (clean === '/auth/reset-password') return 'Password reset successfully';
+  if (clean === '/cases' && method === 'POST') return 'New case added';
+  if (/^\/cases\/[^/]+\/rollover$/.test(clean)) return 'Hearing saved';
+  if (/^\/cases\/[^/]+\/dispose$/.test(clean)) return 'Case marked as Disposed';
+  if (/^\/cases\/[^/]+$/.test(clean)) return method === 'DELETE' ? 'Case deleted' : 'Case updated';
+  if (clean === '/clients' && method === 'POST') return 'Client added';
+  if (/^\/clients\/[^/]+$/.test(clean)) return method === 'DELETE' ? 'Client deleted' : 'Client updated';
+  if (clean === '/fees' && method === 'POST') return 'Fee payment recorded';
+  if (/^\/fees\/[^/]+$/.test(clean) && method === 'DELETE') return 'Fee entry removed';
+  if (clean === '/reminders' && method === 'POST') return 'Task / reminder added';
+  if (/^\/reminders\/[^/]+\/toggle$/.test(clean)) return 'Task status updated';
+  if (/^\/reminders\/[^/]+$/.test(clean) && method === 'DELETE') return 'Reminder deleted';
+  if (clean === '/documents' && method === 'POST') return 'Document uploaded';
+  if (/^\/documents\/[^/]+$/.test(clean) && method === 'DELETE') return 'Document deleted';
+  if (clean === '/handbook/notes' && method === 'POST') return 'Note saved';
+  if (/^\/handbook\/notes\/[^/]+$/.test(clean) && method === 'DELETE') return 'Note deleted';
+  if (clean.startsWith('/import')) return 'Import completed';
+  return method === 'DELETE' ? 'Deleted successfully' : 'Saved successfully';
+}
+
 export class ApiError extends Error {
   status: number;
   constructor(message: string, status: number) {
@@ -151,6 +195,9 @@ async function performFetch<T>(
         if (data?.message) msg = data.message;
       } catch {
         // ignore parse failure
+      }
+      if (!silent && !(path.startsWith('/auth/me') && res.status === 401)) {
+        emitToast('error', msg);
       }
       throw new ApiError(msg, res.status);
     }
@@ -237,6 +284,8 @@ export async function apiFetch<T = any>(
   const result = await performFetch<T>(path, options, token, false);
   if (!isGet) {
     clearApiCache();
+    const okMsg = mutationSuccessMessage(method, path, result);
+    if (okMsg) emitToast('success', okMsg);
   }
   return result;
 }

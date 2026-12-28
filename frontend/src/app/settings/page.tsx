@@ -5,25 +5,35 @@ import { AppShell } from '@/components/AppShell';
 import { useAuth } from '@/context/AuthContext';
 import { useLanguage } from '@/context/LanguageContext';
 import { apiFetch } from '@/lib/api';
+import { toast } from '@/components/Toaster';
 import { Save, Download, CheckCircle2, AlertCircle, Type, Languages } from 'lucide-react';
 
 export default function SettingsPage() {
   const { user, refreshUser } = useAuth();
   const { lang, setLang } = useLanguage();
   const isHi = lang === 'hi';
-  const [fontSize, setFontSize] = useState<'sm' | 'md' | 'lg'>('md');
+  const [fontSize, setFontSize] = useState<'xs' | 'sm' | 'md' | 'lg'>('sm');
 
   useEffect(() => {
     const saved = localStorage.getItem('cr_font_size');
-    if (saved === 'sm' || saved === 'md' || saved === 'lg') {
+    if (saved === 'xs' || saved === 'sm' || saved === 'md' || saved === 'lg') {
       setFontSize(saved);
+    } else {
+      setFontSize('sm');
     }
   }, []);
 
-  const changeFontSize = (size: 'sm' | 'md' | 'lg') => {
+  const changeFontSize = (size: 'xs' | 'sm' | 'md' | 'lg') => {
     setFontSize(size);
     document.documentElement.dataset.fontSize = size;
     localStorage.setItem('cr_font_size', size);
+    const labelMap = {
+      xs: 'A−− (Compact)',
+      sm: 'A− (Default)',
+      md: 'A (Normal)',
+      lg: 'A+ (Large)'
+    };
+    toast.info(`Font size set to ${labelMap[size]}`);
   };
   const [form, setForm] = useState({
     name: user?.name || '',
@@ -208,7 +218,10 @@ export default function SettingsPage() {
                   key={key}
                   type="button"
                   aria-pressed={lang === key}
-                  onClick={() => setLang(key)}
+                  onClick={() => {
+                    setLang(key);
+                    toast.info(key === 'hi' ? 'भाषा हिन्दी में बदली गई' : 'Language switched to English');
+                  }}
                   className={`flex flex-col items-center justify-center rounded-[12px] border px-3 py-2.5 transition ${
                     lang === key
                       ? 'bg-[#1B2A4A] border-[#1B2A4A] text-[#C9A24B]'
@@ -243,11 +256,12 @@ export default function SettingsPage() {
             <div
               role="group"
               aria-label="Font size"
-              className="grid grid-cols-3 gap-2"
+              className="grid grid-cols-2 sm:grid-cols-4 gap-2"
             >
               {(
                 [
-                  { key: 'sm', label: 'A−', sub: isHi ? 'छोटा' : 'Small' },
+                  { key: 'xs', label: 'A−−', sub: isHi ? 'बहुत छोटा' : 'Compact' },
+                  { key: 'sm', label: 'A−', sub: isHi ? 'डिफ़ॉल्ट' : 'Default' },
                   { key: 'md', label: 'A', sub: isHi ? 'सामान्य' : 'Normal' },
                   { key: 'lg', label: 'A+', sub: isHi ? 'बड़ा' : 'Large' }
                 ] as const
