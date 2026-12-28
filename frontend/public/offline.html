@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#1B2A4A" />
+    <title>Offline — CourtRegister</title>
+    <style>
+      body {
+        margin: 0;
+        min-height: 100dvh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 1.5rem;
+        background: #f8f7f4;
+        color: #1f2937;
+        font-family: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+        line-height: 1.5;
+      }
+      .card {
+        width: 100%;
+        max-width: 24rem;
+        background: #fff;
+        border: 1px solid #e5e7eb;
+        border-radius: 10px;
+        padding: 1.75rem;
+        text-align: center;
+        box-shadow: 0 1px 3px rgba(27, 42, 74, 0.08);
+      }
+      img {
+        width: 56px;
+        height: 56px;
+        border-radius: 10px;
+        margin-bottom: 0.75rem;
+      }
+      h1 {
+        margin: 0 0 0.5rem;
+        font-size: 1.375rem;
+        font-weight: 600;
+        color: #1b2a4a;
+      }
+      p {
+        margin: 0 0 1.25rem;
+        font-size: 1rem;
+        color: #4b5563;
+      }
+      button {
+        min-height: 44px;
+        padding: 0.6rem 1.25rem;
+        border: 0;
+        border-radius: 8px;
+        background: #1b2a4a;
+        color: #fff;
+        font-size: 1rem;
+        font-weight: 600;
+        cursor: pointer;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="card">
+      <img src="/icons/icon-192.png" alt="CourtRegister" />
+      <h1>You are offline</h1>
+      <p>
+        Please check your internet connection and retry. / कृपया इंटरनेट कनेक्शन जांचें और पुनः
+        प्रयास करें।
+      </p>
+      <button onclick="location.reload()">Retry / फिर से कोशिश करें</button>
+    </div>
+  </body>
+</html>

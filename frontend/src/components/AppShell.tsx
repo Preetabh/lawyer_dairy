@@ -1,0 +1,491 @@
+'use client';
+
+import React, { useState, useEffect, useRef } from 'react';
+import Link from 'next/link';
+import { usePathname, useRouter } from 'next/navigation';
+import {
+  Users,
+  IndianRupee,
+  CalendarDays,
+  BookOpen,
+  Settings,
+  LogOut,
+  X,
+  AlertTriangle,
+  FileSpreadsheet,
+  MoreVertical,
+  UserCircle,
+  Home,
+  Plus,
+  FolderOpen,
+  Gavel,
+  ArrowUpRight,
+  CheckCircle2,
+  Printer,
+  ChevronRight,
+  type LucideIcon
+} from 'lucide-react';
+import { useAuth } from '@/context/AuthContext';
+import { useLanguage } from '@/context/LanguageContext';
+import { BrandLoader } from './BrandLoader';
+
+interface QuickTile {
+  href?: string;
+  action?: 'print';
+  labelEn: string;
+  labelHi: string;
+  icon: LucideIcon;
+  tone: 'alert' | 'green' | 'gold' | 'navy';
+}
+
+const DESKTOP_PRIMARY_NAV = [
+  { href: '/dashboard', labelKey: 'nav_dayboard', icon: Home },
+  { href: '/cases', labelKey: 'nav_cases', icon: FolderOpen },
+  { href: '/calendar', labelKey: 'nav_calendar', icon: CalendarDays },
+  { href: '/fees', labelKey: 'nav_fees', icon: IndianRupee }
+];
+
+// Clean 4-tab floating dock on mobile (no redundant '...' button!)
+const MOBILE_TABS = [
+  { href: '/dashboard', labelEn: 'Home', labelHi: 'होम', icon: Home },
+  { href: '/cases', labelEn: 'Cases', labelHi: 'केस', icon: FolderOpen },
+  { href: '/calendar', labelEn: 'Calendar', labelHi: 'कैलेंडर', icon: CalendarDays },
+  { href: '/fees', labelEn: 'Fees', labelHi: 'फीस', icon: IndianRupee }
+];
+
+// Compact 2-column grid inside the top-right three-dot menu (Missed Dates lives inside Day Board!)
+const MENU_TILES: QuickTile[] = [
+  { href: '/clients', labelEn: 'Clients', labelHi: 'मुवक्किल', icon: Users, tone: 'green' },
+  { href: '/handbook', labelEn: 'Handbook', labelHi: 'हैंडबुक', icon: BookOpen, tone: 'gold' },
+  { href: '/import', labelEn: 'Import Data', labelHi: 'डेटा इम्पोर्ट', icon: FileSpreadsheet, tone: 'gold' },
+  { href: '/fees', labelEn: 'Fee Ledger', labelHi: 'फीस बहीखाता', icon: IndianRupee, tone: 'green' },
+  { action: 'print', labelEn: 'Print List', labelHi: 'प्रिंट लिस्ट', icon: Printer, tone: 'navy' }
+];
+
+export function AppShell({
+  children,
+  topBarContent
+}: {
+  children: React.ReactNode;
+  topBarContent?: React.ReactNode;
+}) {
+  const pathname = usePathname();
+  const router = useRouter();
+  const { user, loading, logout } = useAuth();
+  const { lang, t } = useLanguage();
+  const isHi = lang === 'hi';
+
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [addSheetOpen, setAddSheetOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const savedSize = localStorage.getItem('cr_font_size');
+    if (savedSize === 'sm' || savedSize === 'md' || savedSize === 'lg') {
+      document.documentElement.dataset.fontSize = savedSize;
+    } else {
+      document.documentElement.dataset.fontSize = 'md';
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!loading && !user) {
+      router.replace('/login');
+    }
+  }, [loading, user, router]);
+
+  useEffect(() => {
+    setMenuOpen(false);
+    setAddSheetOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    document.documentElement.lang = lang;
+  }, [lang]);
+
+  // Close three-dot menu on Escape or outside click
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMenuOpen(false);
+    };
+    const onClick = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setMenuOpen(false);
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    document.addEventListener('mousedown', onClick);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.removeEventListener('mousedown', onClick);
+    };
+  }, [menuOpen]);
+
+  if (loading || !user) {
+    return <BrandLoader label="Opening CourtRegister…" />;
+  }
+
+  const initials = (user.name || 'A')
+    .replace(/^Adv\.?\s*/i, '')
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((s) => s[0]?.toUpperCase() || '')
+    .join('');
+
+  const todayLabel = new Date().toLocaleDateString(isHi ? 'hi-IN' : 'en-IN', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric'
+  });
+
+  const handleLogout = () => {
+    setMenuOpen(false);
+    logout();
+    router.replace('/login');
+  };
+
+  const tileTone = (tone: QuickTile['tone']) => {
+    if (tone === 'alert') return { box: 'bg-[#B91C1C]/[0.06] border-[#B91C1C]/20', icon: 'bg-[#B91C1C]/15 text-[#B91C1C]' };
+    if (tone === 'green') return { box: 'bg-[#15803D]/[0.06] border-[#15803D]/20', icon: 'bg-[#15803D]/15 text-[#15803D]' };
+    if (tone === 'gold') return { box: 'bg-[#D97706]/[0.06] border-[#D97706]/25', icon: 'bg-[#D97706]/15 text-[#D97706]' };
+    return { box: 'bg-[#F3F5FA] border-[#DCE1EA]', icon: 'bg-[#1B2A4A]/10 text-[#1B2A4A]' };
+  };
+
+  return (
+    <div data-lang={lang} className="min-h-screen flex flex-col bg-transparent text-[#1F2937] overflow-x-clip">
+      {/* Ultra-Minimal Top Bar — Date (or Page Controls via topBarContent) & Three-Dot Menu */}
+      <header className="no-print sticky top-0 z-50 min-h-[3.5rem] bg-[#1B2A4A] text-white border-b border-[#111B30] shadow-sm">
+        <div className="max-w-7xl mx-auto px-3 sm:px-4 h-full flex items-center justify-between gap-2 py-1.5">
+          {/* Left: Page-specific controls (e.g. Cases search/filter) OR Today's Date */}
+          {topBarContent ? (
+            <div className="flex-1 min-w-0 flex items-center gap-2">{topBarContent}</div>
+          ) : (
+            <div className="text-[var(--text-body)] font-semibold text-white tabular-nums truncate">
+              {todayLabel}
+            </div>
+          )}
+
+          {/* Right: Three-Dot Menu Only */}
+          <div className="flex items-center shrink-0">
+            <div ref={menuRef} className="relative">
+              <button
+                type="button"
+                onClick={() => setMenuOpen((v) => !v)}
+                aria-haspopup="menu"
+                aria-expanded={menuOpen}
+                aria-label={isHi ? 'अधिक विकल्प' : 'More options'}
+                className={`min-w-[44px] min-h-[44px] rounded-full flex items-center justify-center transition ${menuOpen
+                    ? 'bg-[#C9A24B] text-[#1B2A4A]'
+                    : 'bg-[#24375E] hover:bg-[#2F4674] text-white border border-white/15'
+                  }`}
+              >
+                <MoreVertical className="w-5 h-5" />
+              </button>
+
+              {menuOpen && (
+                <>
+                  {/* Dim backdrop sits cleanly behind menu (z-[55]) */}
+                  <div
+                    className="fixed inset-0 z-[55] bg-black/30 backdrop-blur-[1px]"
+                    onClick={() => setMenuOpen(false)}
+                  />
+                  {/* Compact 2-Column Floating Menu — ALWAYS above bottom dock (z-[60]), zero clipping */}
+                  <div
+                    role="menu"
+                    className="fixed sm:absolute right-3 sm:right-0 top-[4.35rem] sm:top-[calc(100%+10px)] z-[60] w-[min(21rem,calc(100vw-1.5rem))] max-h-[calc(100dvh-6rem)] overflow-y-auto overscroll-contain rounded-[24px] bg-white border border-[#DCE1EA] shadow-[0_20px_56px_rgba(27,42,74,0.28)] text-[#1F2937] p-3 space-y-2.5 animate-nl-expand"
+                  >
+                    {/* Profile Card Header */}
+                    <Link
+                      href="/profile"
+                      role="menuitem"
+                      onClick={() => setMenuOpen(false)}
+                      className="flex items-center gap-3 rounded-[18px] bg-gradient-to-r from-[#1B2A4A] to-[#273E6E] text-white p-3 shadow-sm hover:opacity-95 transition"
+                    >
+                      {user.avatarUrl ? (
+                        <img
+                          src={user.avatarUrl}
+                          alt={user.name}
+                          className="w-11 h-11 rounded-full object-cover border-2 border-[#C9A24B] shrink-0"
+                        />
+                      ) : (
+                        <div className="w-11 h-11 rounded-full bg-[#24375E] border border-[#C9A24B]/70 text-[#C9A24B] flex items-center justify-center text-[var(--text-small)] font-semibold shrink-0">
+                          {initials || 'AV'}
+                        </div>
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <div className="text-[var(--text-table)] font-semibold text-white truncate">
+                          {user.name}
+                        </div>
+                        <div className="text-[var(--text-small)] text-[#C9A24B] truncate tabular-nums">
+                          {user.barCouncilNo || user.email}
+                        </div>
+                      </div>
+                      <ChevronRight className="w-4 h-4 text-white/75 shrink-0" />
+                    </Link>
+
+                    {/* Compact Desktop Primary Links inside Menu (since top bar has zero nav/branding) */}
+                    <div className="hidden lg:grid grid-cols-3 gap-1.5 pb-2 border-b border-[#E5E8EF]">
+                      {DESKTOP_PRIMARY_NAV.slice(0, 3).map(({ href, labelKey, icon: Icon }) => {
+                        const active =
+                          pathname === href || (href !== '/dashboard' && pathname.startsWith(href));
+                        return (
+                          <Link
+                            key={href}
+                            href={href}
+                            role="menuitem"
+                            onClick={() => setMenuOpen(false)}
+                            className={`flex flex-col items-center justify-center gap-1 rounded-[14px] border p-2 min-h-[56px] text-[var(--text-small)] transition ${
+                              active
+                                ? 'bg-[#1B2A4A] border-[#1B2A4A] text-[#C9A24B] font-semibold'
+                                : 'bg-[#F3F5FA] border-[#DCE1EA] text-[#1B2A4A] hover:bg-[#E8ECF4]'
+                            }`}
+                          >
+                            <Icon className="w-4 h-4" />
+                            <span className="truncate">{t(labelKey).split(' ')[0]}</span>
+                          </Link>
+                        );
+                      })}
+                    </div>
+
+                    {/* Compact 2-Column Quick Grid (6 tiles — super crisp & zero scrolling!) */}
+                    <div className="grid grid-cols-2 gap-2">
+                      {MENU_TILES.map((item) => {
+                        const Icon = item.icon;
+                        const label = isHi ? item.labelHi : item.labelEn;
+                        const styles = tileTone(item.tone);
+                        const active =
+                          item.href &&
+                          (pathname === item.href ||
+                            (item.href !== '/dashboard' && pathname.startsWith(item.href)));
+
+                        if (item.action === 'print') {
+                          return (
+                            <button
+                              key="print"
+                              type="button"
+                              role="menuitem"
+                              onClick={() => {
+                                setMenuOpen(false);
+                                setTimeout(() => window.print(), 120);
+                              }}
+                              className={`col-span-2 flex items-center gap-3 rounded-[16px] border px-3 py-2.5 text-left min-h-[50px] transition active:scale-[0.98] ${styles.box}`}
+                            >
+                              <span
+                                className={`w-8 h-8 rounded-[10px] flex items-center justify-center shrink-0 ${styles.icon}`}
+                              >
+                                <Icon className="w-4 h-4" />
+                              </span>
+                              <span className="text-[var(--text-small)] font-semibold text-[#1F2937] leading-tight">
+                                {label}
+                              </span>
+                            </button>
+                          );
+                        }
+
+                        return (
+                          <Link
+                            key={item.href}
+                            href={item.href!}
+                            role="menuitem"
+                            onClick={() => setMenuOpen(false)}
+                            className={`flex flex-col items-start gap-2 rounded-[16px] border p-3 min-h-[72px] transition active:scale-[0.97] ${active ? 'ring-2 ring-[#1B2A4A]/40' : ''
+                              } ${styles.box}`}
+                          >
+                            <span
+                              className={`w-8 h-8 rounded-[10px] flex items-center justify-center ${styles.icon}`}
+                            >
+                              <Icon className="w-4 h-4" />
+                            </span>
+                            <span className="text-[var(--text-small)] font-semibold text-[#1F2937] leading-tight">
+                              {label}
+                            </span>
+                          </Link>
+                        );
+                      })}
+                    </div>
+
+                    {/* Clean Footer Rows: Profile · Settings · Sign Out */}
+                    <div className="pt-2 border-t border-[#E5E8EF] space-y-1">
+                      <Link
+                        href="/profile"
+                        role="menuitem"
+                        onClick={() => setMenuOpen(false)}
+                        className="flex items-center gap-3 rounded-[14px] px-2.5 min-h-[44px] text-[var(--text-table)] text-[#1F2937] hover:bg-[#F3F5FA] transition"
+                      >
+                        <UserCircle className="w-5 h-5 text-[#1B2A4A] shrink-0" />
+                        <span className="flex-1">{t('nav_profile')}</span>
+                        <ChevronRight className="w-4 h-4 text-[#4B5563]/60" />
+                      </Link>
+                      <Link
+                        href="/settings"
+                        role="menuitem"
+                        onClick={() => setMenuOpen(false)}
+                        className="flex items-center gap-3 rounded-[14px] px-2.5 min-h-[44px] text-[var(--text-table)] text-[#1F2937] hover:bg-[#F3F5FA] transition"
+                      >
+                        <Settings className="w-5 h-5 text-[#1B2A4A] shrink-0" />
+                        <span className="flex-1">{t('nav_settings')}</span>
+                        <ChevronRight className="w-4 h-4 text-[#4B5563]/60" />
+                      </Link>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={handleLogout}
+                        className="w-full flex items-center gap-3 rounded-[14px] px-2.5 min-h-[44px] text-left text-[var(--text-table)] font-semibold text-[#B91C1C] bg-[#B91C1C]/[0.05] hover:bg-[#B91C1C]/10 transition"
+                      >
+                        <LogOut className="w-5 h-5 shrink-0" />
+                        <span className="flex-1">{t('sign_out')}</span>
+                      </button>
+                    </div>
+                  </div>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+      </header>
+
+      {/* Main Content — Full Clean Width */}
+      <main
+        key={pathname}
+        className="flex-1 w-full max-w-7xl mx-auto px-3 py-3 sm:p-5 pb-32 lg:pb-8 print-full animate-nl-page-enter"
+      >
+        {children}
+      </main>
+
+      {/* Clean 4-Tab Floating Glass Pill Bottom Dock + Detached Gold '+' Button (No '...' icon!) */}
+      <div
+        aria-label="Mobile navigation"
+        className="no-print lg:hidden fixed bottom-0 inset-x-0 z-40 px-4 pb-3.5 pt-2 pb-safe pointer-events-none flex items-center justify-center gap-2.5"
+      >
+        <nav className="pointer-events-auto flex-1 max-w-[290px] flex items-center justify-between gap-1 rounded-full bg-[#1B2A4A]/95 backdrop-blur-md border border-white/15 px-2 py-1.5 shadow-[0_14px_32px_rgba(27,42,74,0.34)]">
+          {MOBILE_TABS.map(({ href, labelEn, labelHi, icon: Icon }) => {
+            const active =
+              pathname === href || (href !== '/dashboard' && pathname.startsWith(href));
+            return (
+              <Link
+                key={href}
+                href={href}
+                aria-label={isHi ? labelHi : labelEn}
+                title={isHi ? labelHi : labelEn}
+                className={`flex-1 flex items-center justify-center min-h-[44px] min-w-[44px] rounded-full transition-all duration-200 ${active
+                    ? 'bg-white text-[#1B2A4A] shadow-sm'
+                    : 'text-white/80 hover:text-white active:bg-white/10'
+                  }`}
+              >
+                <Icon className="w-[20px] h-[20px]" strokeWidth={active ? 2.2 : 1.8} />
+              </Link>
+            );
+          })}
+        </nav>
+
+        <button
+          type="button"
+          onClick={() => setAddSheetOpen(true)}
+          aria-label={isHi ? 'नया जोड़ें' : 'Add new'}
+          title={isHi ? 'नया जोड़ें' : 'Add new'}
+          className="pointer-events-auto w-[56px] h-[56px] rounded-full bg-[#C9A24B] hover:bg-[#D4B365] text-[#1B2A4A] flex items-center justify-center shadow-[0_12px_28px_rgba(27,42,74,0.34)] border-2 border-white active:scale-95 transition shrink-0"
+        >
+          <Plus className="w-6 h-6" strokeWidth={2.5} />
+        </button>
+      </div>
+
+      {/* Add New Bottom Sheet */}
+      {addSheetOpen && (
+        <div
+          className="no-print fixed inset-0 z-[80] flex items-end md:items-center justify-center bg-black/55 backdrop-blur-[1px] animate-nl-backdrop"
+          onClick={() => setAddSheetOpen(false)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={isHi ? 'नया जोड़ें' : 'Add new'}
+            className="w-full md:max-w-md bg-white rounded-t-[28px] md:rounded-[24px] shadow-2xl px-4 pt-3 pb-5 pb-safe space-y-3 animate-nl-sheet"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex justify-center md:hidden">
+              <span className="w-10 h-1 rounded-full bg-[#DCE1EA]" />
+            </div>
+            <div className="flex items-center justify-between px-1">
+              <h2 className="nl-section-heading">{isHi ? 'नया जोड़ें' : 'Add new'}</h2>
+              <button
+                type="button"
+                onClick={() => setAddSheetOpen(false)}
+                aria-label="Close"
+                className="min-w-[44px] min-h-[44px] rounded-full hover:bg-[#F3F5FA] flex items-center justify-center text-[#4B5563]"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="space-y-2.5">
+              <Link
+                href="/cases/new"
+                onClick={() => setAddSheetOpen(false)}
+                className="flex items-center gap-3.5 rounded-[22px] bg-[#F3F5FA] border border-[#DCE1EA] p-3.5 hover:border-[#1B2A4A]/40 active:scale-[0.99] transition"
+              >
+                <span className="w-12 h-12 rounded-full bg-[#2563EB]/15 border border-[#2563EB]/30 text-[#2563EB] flex items-center justify-center shrink-0">
+                  <FolderOpen className="w-5 h-5" />
+                </span>
+                <div className="flex-1 min-w-0">
+                  <div className="font-semibold text-[var(--text-body)] text-[#1B2A4A]">
+                    {isHi ? 'नया केस' : 'New case'}
+                  </div>
+                  <div className="text-[var(--text-small)] text-[#4B5563]">
+                    {isHi ? 'क्लाइंट, कोर्ट, फीस और विवरण' : 'Client, court, fees and details'}
+                  </div>
+                </div>
+                <span className="w-10 h-10 rounded-full bg-white border border-[#DCE1EA] text-[#1B2A4A] flex items-center justify-center shrink-0">
+                  <ArrowUpRight className="w-4 h-4" />
+                </span>
+              </Link>
+
+              <Link
+                href="/hearings/new"
+                onClick={() => setAddSheetOpen(false)}
+                className="flex items-center gap-3.5 rounded-[22px] bg-[#F3F5FA] border border-[#DCE1EA] p-3.5 hover:border-[#1B2A4A]/40 active:scale-[0.99] transition"
+              >
+                <span className="w-12 h-12 rounded-full bg-[#15803D]/15 border border-[#15803D]/30 text-[#15803D] flex items-center justify-center shrink-0">
+                  <Gavel className="w-5 h-5" />
+                </span>
+                <div className="flex-1 min-w-0">
+                  <div className="font-semibold text-[var(--text-body)] text-[#1B2A4A]">
+                    {isHi ? 'नई सुनवाई' : 'New hearing'}
+                  </div>
+                  <div className="text-[var(--text-small)] text-[#4B5563]">
+                    {isHi ? 'तारीख, स्टेज, फीस और रिमाइंडर' : 'Date, stage, fee and reminder'}
+                  </div>
+                </div>
+                <span className="w-10 h-10 rounded-full bg-white border border-[#DCE1EA] text-[#1B2A4A] flex items-center justify-center shrink-0">
+                  <ArrowUpRight className="w-4 h-4" />
+                </span>
+              </Link>
+
+              <Link
+                href="/calendar"
+                onClick={() => setAddSheetOpen(false)}
+                className="flex items-center gap-3.5 rounded-[22px] bg-[#F3F5FA] border border-[#DCE1EA] p-3.5 hover:border-[#1B2A4A]/40 active:scale-[0.99] transition"
+              >
+                <span className="w-12 h-12 rounded-full bg-[#D97706]/15 border border-[#D97706]/30 text-[#D97706] flex items-center justify-center shrink-0">
+                  <CheckCircle2 className="w-5 h-5" />
+                </span>
+                <div className="flex-1 min-w-0">
+                  <div className="font-semibold text-[var(--text-body)] text-[#1B2A4A]">
+                    {isHi ? 'नया कार्य / रिमाइंडर' : 'New task or reminder'}
+                  </div>
+                  <div className="text-[var(--text-small)] text-[#4B5563]">
+                    {isHi ? 'तारीख और समय के साथ' : 'A to-do with due date and time'}
+                  </div>
+                </div>
+                <span className="w-10 h-10 rounded-full bg-white border border-[#DCE1EA] text-[#1B2A4A] flex items-center justify-center shrink-0">
+                  <ArrowUpRight className="w-4 h-4" />
+                </span>
+              </Link>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
