@@ -130,6 +130,16 @@ function emitToast(type: 'success' | 'error' | 'warning' | 'info', message: stri
 
 function mutationSuccessMessage(method: string, path: string, payload: any): string | null {
   const clean = path.split('?')[0];
+
+  // Never show a "Saved" toast for internal helper/options/preview POST requests
+  if (
+    clean === '/auth/passkey/login-options' ||
+    clean === '/auth/passkey/register-options' ||
+    clean === '/import/preview'
+  ) {
+    return null;
+  }
+
   if (payload && typeof payload === 'object' && typeof payload.message === 'string' && payload.message.trim()) {
     return payload.message.trim();
   }
@@ -155,7 +165,9 @@ function mutationSuccessMessage(method: string, path: string, payload: any): str
   if (clean === '/handbook/notes' && method === 'POST') return 'Note saved';
   if (/^\/handbook\/notes\/[^/]+$/.test(clean) && method === 'DELETE') return 'Note deleted';
   if (clean.startsWith('/import')) return 'Import completed';
-  return method === 'DELETE' ? 'Deleted successfully' : 'Saved successfully';
+
+  // Do NOT emit noisy fallback "Saved successfully" toasts for unmapped endpoints
+  return method === 'DELETE' ? 'Deleted successfully' : null;
 }
 
 export class ApiError extends Error {
