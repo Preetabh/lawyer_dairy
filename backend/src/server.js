@@ -17,7 +17,7 @@ const importRoutes = require('./routes/import');
 const app = express();
 
 const allowedOrigins = [
-  'https://courtdairy.digenttech.in',
+  'https://courtregister.digenttech.in',
   'https://lawyer-dairy-n4qh.vercel.app',
   'https://lawyer-dairy.vercel.app',
   ...(process.env.CLIENT_URL
