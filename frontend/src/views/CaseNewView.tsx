@@ -306,7 +306,6 @@ export default function NewCasePage() {
         <div className="relative">
           <Folder className="w-5 h-5 text-[#4B5563] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
-            autoFocus
             value={form.title}
             onChange={(e) => setForm({ ...form, title: e.target.value })}
             placeholder={isHi ? 'केस का नाम * (जैसे: State vs Raj)' : 'Case title *'}
@@ -376,7 +375,6 @@ export default function NewCasePage() {
             />
             {customCourtMode && (
               <input
-                autoFocus
                 value={customCourtName}
                 onChange={(e) => setCustomCourtName(e.target.value)}
                 placeholder={isHi ? 'कोर्ट का नाम लिखें' : 'Enter custom court name'}
