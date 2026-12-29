@@ -247,28 +247,6 @@ export default function SettingsPage() {
     }
   };
 
-  const handleRemoveSample = async () => {
-    if (
-      !confirm(
-        'Remove all seeded sample cases, clients, fees, reminders, and sample notes? Your own created data will NOT be touched.'
-      )
-    )
-      return;
-    setMessage('');
-    setError('');
-    try {
-      const res = await apiFetch<{ message: string; removed: { cases: number; clients: number } }>(
-        '/backup/sample-data',
-        { method: 'DELETE' }
-      );
-      setMessage(
-        `${res.message} (Removed ${res.removed.cases} sample cases, ${res.removed.clients} sample clients.)`
-      );
-    } catch (err: any) {
-      setError(err.message || 'Could not remove sample data');
-    }
-  };
-
   return (
     <AppShell>
       <div className="max-w-2xl mx-auto space-y-3">
@@ -459,24 +437,14 @@ export default function SettingsPage() {
               <h2 className="text-[var(--text-body)] font-semibold text-[#1B2A4A]">
                 {isHi ? 'डेटा और बैकअप' : 'Data & Backup'}
               </h2>
-              <div className="grid sm:grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={handleExportBackup}
-                  className="nl-btn-outline w-full justify-center"
-                >
-                  <Download className="w-4 h-4 text-[#1B2A4A]" />
-                  {isHi ? 'बैकअप डाउनलोड करें' : 'Download Backup'}
-                </button>
-                <button
-                  type="button"
-                  onClick={handleRemoveSample}
-                  className="nl-btn-outline w-full justify-center text-[#B91C1C] border-[#B91C1C]/30 hover:bg-[#B91C1C]/5"
-                >
-                  <Trash2 className="w-4 h-4" />
-                  {isHi ? 'सैंपल डेटा हटाएं' : 'Remove Sample Data'}
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={handleExportBackup}
+                className="nl-btn-outline w-full sm:w-auto justify-center"
+              >
+                <Download className="w-4 h-4 text-[#1B2A4A]" />
+                {isHi ? 'बैकअप डाउनलोड करें' : 'Download Backup'}
+              </button>
             </div>
           </div>
         )}
