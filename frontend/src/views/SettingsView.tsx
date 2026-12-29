@@ -2,51 +2,89 @@ import { useEffect, useState } from 'react';
 import { AppShell } from '@/components/AppShell';
 import { useAuth } from '@/context/AuthContext';
 import { useLanguage } from '@/context/LanguageContext';
-import { apiFetch } from '@/lib/api';
 import { toast } from '@/components/Toaster';
-import { Save, Download, CheckCircle2, AlertCircle, Type, Languages } from 'lucide-react';
+import { apiFetch } from '@/lib/api';
+import {
+  Save,
+  Download,
+  Trash2,
+  CheckCircle2,
+  AlertCircle,
+  Type,
+  Languages,
+  Plus,
+  X,
+  User,
+  ListChecks,
+  SlidersHorizontal,
+  ChevronDown
+} from 'lucide-react';
+
+type Tab = 'general' | 'chamber' | 'lists';
 
 export default function SettingsPage() {
   const { user, refreshUser } = useAuth();
   const { lang, setLang } = useLanguage();
   const isHi = lang === 'hi';
-  const [fontSize, setFontSize] = useState<'xs' | 'sm' | 'md' | 'lg'>('sm');
+
+  const [tab, setTab] = useState<Tab>('general');
+  const [fontSize, setFontSize] = useState<'xs' | 'sm' | 'md'>('sm');
 
   useEffect(() => {
     const saved = localStorage.getItem('cr_font_size');
-    if (saved === 'xs' || saved === 'sm' || saved === 'md' || saved === 'lg') {
+    if (saved === 'xs' || saved === 'sm' || saved === 'md') {
       setFontSize(saved);
+    } else if (saved === 'lg') {
+      setFontSize('md');
+      document.documentElement.dataset.fontSize = 'md';
+      localStorage.setItem('cr_font_size', 'md');
     } else {
       setFontSize('sm');
     }
   }, []);
 
-  const changeFontSize = (size: 'xs' | 'sm' | 'md' | 'lg') => {
+  const changeFontSize = (size: 'xs' | 'sm' | 'md') => {
     setFontSize(size);
     document.documentElement.dataset.fontSize = size;
     localStorage.setItem('cr_font_size', size);
     const labelMap = {
-      xs: 'A−− (Compact)',
-      sm: 'A− (Default)',
-      md: 'A (Normal)',
-      lg: 'A+ (Large)'
+      xs: 'A− (Compact)',
+      sm: 'A (Default)',
+      md: 'A+ (Large)'
     };
     toast.info(`Font size set to ${labelMap[size]}`);
   };
+
   const [form, setForm] = useState({
     name: user?.name || '',
     barCouncilNo: user?.barCouncilNo || '',
     phone: user?.phone || '',
-    chamberAddress: user?.chamberAddress || '',
-    courts: (user?.courts || []).join('\n'),
-    stages: (user?.stages || []).join('\n')
+    chamberAddress: user?.chamberAddress || ''
   });
+  const [courts, setCourts] = useState<string[]>(user?.courts || []);
+  const [stages, setStages] = useState<string[]>(user?.stages || []);
+  const [newCourt, setNewCourt] = useState('');
+  const [newStage, setNewStage] = useState('');
+  const [courtsOpen, setCourtsOpen] = useState(false);
+  const [stagesOpen, setStagesOpen] = useState(false);
+
+  useEffect(() => {
+    if (!user) return;
+    setForm({
+      name: user.name || '',
+      barCouncilNo: user.barCouncilNo || '',
+      phone: user.phone || '',
+      chamberAddress: user.chamberAddress || ''
+    });
+    setCourts(user.courts || []);
+    setStages(user.stages || []);
+  }, [user]);
+
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
 
-  const handleSave = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const saveProfile = async (nextCourts = courts, nextStages = stages) => {
     setSaving(true);
     setMessage('');
     setError('');
@@ -58,17 +96,44 @@ export default function SettingsPage() {
           barCouncilNo: form.barCouncilNo,
           phone: form.phone,
           chamberAddress: form.chamberAddress,
-          courts: form.courts.split('\n').map((s) => s.trim()).filter(Boolean),
-          stages: form.stages.split('\n').map((s) => s.trim()).filter(Boolean)
+          courts: nextCourts,
+          stages: nextStages
         })
       });
       await refreshUser();
-      setMessage('Chamber profile and custom dropdowns saved.');
+      setMessage(isHi ? 'सेटिंग्स सेव हो गईं।' : 'Settings saved.');
     } catch (err: any) {
       setError(err.message || 'Could not update profile');
     } finally {
       setSaving(false);
     }
+  };
+
+  const handleSaveChamber = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await saveProfile();
+  };
+
+  const addCourt = () => {
+    const val = newCourt.trim();
+    if (!val || courts.includes(val)) return;
+    setCourts((prev) => [...prev, val]);
+    setNewCourt('');
+  };
+
+  const removeCourt = (item: string) => {
+    setCourts((prev) => prev.filter((c) => c !== item));
+  };
+
+  const addStage = () => {
+    const val = newStage.trim();
+    if (!val || stages.includes(val)) return;
+    setStages((prev) => [...prev, val]);
+    setNewStage('');
+  };
+
+  const removeStage = (item: string) => {
+    setStages((prev) => prev.filter((s) => s !== item));
   };
 
   const handleExportBackup = async () => {
@@ -78,7 +143,7 @@ export default function SettingsPage() {
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `nyayaledger-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      a.download = `courtregister-backup-${new Date().toISOString().slice(0, 10)}.json`;
       a.click();
       URL.revokeObjectURL(url);
     } catch (err: any) {
@@ -110,216 +175,370 @@ export default function SettingsPage() {
 
   return (
     <AppShell>
-      <div className="mb-3 sm:mb-4">
-        <h1 className="nl-page-title">Chamber Profile & Backup</h1>
-        <p className="text-[var(--text-table)] sm:text-[var(--text-table)] text-[#4B5563] mt-0.5">
-          Personalise your printable cause-list letterhead, courts, stages, and export data backups.
-        </p>
-      </div>
-
-      {message && (
-        <div className="mb-4 flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-[var(--text-table)] text-emerald-800">
-          <CheckCircle2 className="w-4 h-4" /> {message}
+      <div className="max-w-2xl mx-auto space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <h1 className="nl-page-title">{isHi ? 'सेटिंग्स' : 'Settings'}</h1>
         </div>
-      )}
-      {error && (
-        <div className="mb-4 flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-4 py-2.5 text-[var(--text-table)] text-red-700">
-          <AlertCircle className="w-4 h-4" /> {error}
-        </div>
-      )}
 
-      <div className="grid lg:grid-cols-12 gap-6">
-        <form onSubmit={handleSave} className="lg:col-span-8 nl-card p-6 space-y-4">
-          <h2 className="nl-section-heading border-b border-stone-100 pb-2">
-            Advocate Details
-          </h2>
-          <div className="grid sm:grid-cols-2 gap-4">
+        {/* Simple 3-Tab Switcher */}
+        <div className="grid grid-cols-3 gap-1 rounded-[14px] bg-white border border-[#E5E8EF] p-1 shadow-sm">
+          {(
+            [
+              { id: 'general', label: isHi ? 'सामान्य' : 'General', icon: SlidersHorizontal },
+              { id: 'chamber', label: isHi ? 'चैंबर' : 'Chamber', icon: User },
+              { id: 'lists', label: isHi ? 'लिस्ट' : 'Lists', icon: ListChecks }
+            ] as const
+          ).map(({ id, label, icon: Icon }) => {
+            const active = tab === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                onClick={() => {
+                  setTab(id);
+                  setMessage('');
+                  setError('');
+                }}
+                className={`flex items-center justify-center gap-1.5 min-h-[40px] rounded-[10px] text-[var(--text-small)] font-semibold transition ${
+                  active
+                    ? 'bg-[#1B2A4A] text-white shadow-sm'
+                    : 'text-[#4B5563] hover:bg-[#F3F5FA]'
+                }`}
+              >
+                <Icon className={`w-4 h-4 shrink-0 ${active ? 'text-[#C9A24B]' : ''}`} />
+                <span className="truncate">{label}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        {message && (
+          <div className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-[var(--text-small)] text-emerald-800">
+            <CheckCircle2 className="w-4 h-4 shrink-0" /> {message}
+          </div>
+        )}
+        {error && (
+          <div className="flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-3.5 py-2 text-[var(--text-small)] text-red-700">
+            <AlertCircle className="w-4 h-4 shrink-0" /> {error}
+          </div>
+        )}
+
+        {/* TAB 1: General (Language + Font Size + Backup) */}
+        {tab === 'general' && (
+          <div className="space-y-3">
+            <div className="nl-card p-4 space-y-2.5">
+              <h2 className="text-[var(--text-body)] font-semibold text-[#1B2A4A] flex items-center gap-2">
+                <Languages className="w-4 h-4 text-[#1B2A4A]" />
+                {isHi ? 'भाषा / Language' : 'Language / भाषा'}
+              </h2>
+              <div role="group" aria-label="Language" className="grid grid-cols-2 gap-2">
+                {(
+                  [
+                    { key: 'en', label: 'English', sub: 'EN' },
+                    { key: 'hi', label: 'हिन्दी', sub: 'Hindi' }
+                  ] as const
+                ).map(({ key, label, sub }) => (
+                  <button
+                    key={key}
+                    type="button"
+                    aria-pressed={lang === key}
+                    onClick={() => {
+                      setLang(key);
+                      toast.info(key === 'hi' ? 'भाषा हिन्दी में बदली गई' : 'Language switched to English');
+                    }}
+                    className={`flex flex-col items-center justify-center rounded-[10px] border px-3 py-2 transition ${
+                      lang === key
+                        ? 'bg-[#1B2A4A] border-[#1B2A4A] text-[#C9A24B]'
+                        : 'bg-white border-[#E5E7EB] text-[#1F2937] hover:bg-[#F3F5FA]'
+                    }`}
+                  >
+                    <span className="text-[var(--text-body)] font-semibold leading-tight">
+                      {label}
+                    </span>
+                    <span
+                      className={`text-[var(--text-small)] mt-0.5 ${
+                        lang === key ? 'text-white/90' : 'text-[#4B5563]'
+                      }`}
+                    >
+                      {sub}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="nl-card p-4 space-y-2.5">
+              <h2 className="text-[var(--text-body)] font-semibold text-[#1B2A4A] flex items-center gap-2">
+                <Type className="w-4 h-4 text-[#1B2A4A]" />
+                {isHi ? 'फ़ॉन्ट साइज़' : 'Font Size'}
+              </h2>
+              <div role="group" aria-label="Font size" className="grid grid-cols-3 gap-2">
+                {(
+                  [
+                    { key: 'xs', label: 'A−', sub: isHi ? 'छोटा' : 'Compact' },
+                    { key: 'sm', label: 'A', sub: isHi ? 'डिफ़ॉल्ट' : 'Default' },
+                    { key: 'md', label: 'A+', sub: isHi ? 'बड़ा' : 'Large' }
+                  ] as const
+                ).map(({ key, label, sub }) => (
+                  <button
+                    key={key}
+                    type="button"
+                    aria-pressed={fontSize === key}
+                    onClick={() => changeFontSize(key)}
+                    className={`flex flex-col items-center justify-center rounded-[10px] border px-2 py-2 transition ${
+                      fontSize === key
+                        ? 'bg-[#1B2A4A] border-[#1B2A4A] text-[#C9A24B]'
+                        : 'bg-white border-[#E5E7EB] text-[#1F2937] hover:bg-[#F3F5FA]'
+                    }`}
+                  >
+                    <span className="text-[var(--text-body)] font-semibold leading-tight">
+                      {label}
+                    </span>
+                    <span
+                      className={`text-[var(--text-small)] mt-0.5 ${
+                        fontSize === key ? 'text-white/90' : 'text-[#4B5563]'
+                      }`}
+                    >
+                      {sub}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="nl-card p-4 space-y-2.5">
+              <h2 className="text-[var(--text-body)] font-semibold text-[#1B2A4A]">
+                {isHi ? 'डेटा और बैकअप' : 'Data & Backup'}
+              </h2>
+              <div className="grid sm:grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={handleExportBackup}
+                  className="nl-btn-outline w-full justify-center"
+                >
+                  <Download className="w-4 h-4 text-[#1B2A4A]" />
+                  {isHi ? 'बैकअप डाउनलोड करें' : 'Download Backup'}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleRemoveSample}
+                  className="nl-btn-outline w-full justify-center text-[#B91C1C] border-[#B91C1C]/30 hover:bg-[#B91C1C]/5"
+                >
+                  <Trash2 className="w-4 h-4" />
+                  {isHi ? 'सैंपल डेटा हटाएं' : 'Remove Sample Data'}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* TAB 2: Chamber Profile */}
+        {tab === 'chamber' && (
+          <form onSubmit={handleSaveChamber} className="nl-card p-4 space-y-3">
+            <div className="grid sm:grid-cols-2 gap-3">
+              <div>
+                <label className="nl-label">Full Name</label>
+                <input
+                  value={form.name}
+                  onChange={(e) => setForm({ ...form, name: e.target.value })}
+                  className="nl-input"
+                />
+              </div>
+              <div>
+                <label className="nl-label">Bar Council No.</label>
+                <input
+                  value={form.barCouncilNo}
+                  onChange={(e) => setForm({ ...form, barCouncilNo: e.target.value })}
+                  className="nl-input"
+                />
+              </div>
+            </div>
             <div>
-              <label className="nl-label">Full Name</label>
+              <label className="nl-label">Phone</label>
               <input
-                value={form.name}
-                onChange={(e) => setForm({ ...form, name: e.target.value })}
+                value={form.phone}
+                onChange={(e) => setForm({ ...form, phone: e.target.value })}
                 className="nl-input"
               />
             </div>
             <div>
-              <label className="nl-label">Bar Council No.</label>
-              <input
-                value={form.barCouncilNo}
-                onChange={(e) => setForm({ ...form, barCouncilNo: e.target.value })}
+              <label className="nl-label">Chamber Address</label>
+              <textarea
+                rows={2}
+                value={form.chamberAddress}
+                onChange={(e) => setForm({ ...form, chamberAddress: e.target.value })}
                 className="nl-input"
               />
             </div>
-          </div>
-          <div>
-            <label className="nl-label">Phone</label>
-            <input
-              value={form.phone}
-              onChange={(e) => setForm({ ...form, phone: e.target.value })}
-              className="nl-input"
-            />
-          </div>
-          <div>
-            <label className="nl-label">Chamber Address (printed on cause list & receipts)</label>
-            <textarea
-              rows={2}
-              value={form.chamberAddress}
-              onChange={(e) => setForm({ ...form, chamberAddress: e.target.value })}
-              className="nl-input"
-            />
-          </div>
-          <div className="grid sm:grid-cols-2 gap-4">
-            <div>
-              <label className="nl-label">Custom Courts (one per line)</label>
-              <textarea
-                rows={5}
-                value={form.courts}
-                onChange={(e) => setForm({ ...form, courts: e.target.value })}
-                className="nl-input font-mono text-[var(--text-small)]"
-              />
-            </div>
-            <div>
-              <label className="nl-label">Custom Hearing Stages (one per line)</label>
-              <textarea
-                rows={5}
-                value={form.stages}
-                onChange={(e) => setForm({ ...form, stages: e.target.value })}
-                className="nl-input font-mono text-[var(--text-small)]"
-              />
-            </div>
-          </div>
-          <button type="submit" disabled={saving} className="nl-btn-primary">
-            <Save className="w-4 h-4" />
-            {saving ? 'Saving…' : 'Save Settings'}
-          </button>
-        </form>
-
-        <div className="lg:col-span-4 space-y-5 h-fit">
-          <div className="nl-card p-6 space-y-3">
-            <h2 className="nl-section-heading border-b border-[#E5E7EB] pb-2 flex items-center gap-2">
-              <Languages className="w-4 h-4 text-[#1B2A4A]" />
-              {isHi ? 'भाषा / Language' : 'Language / भाषा'}
-            </h2>
-            <p className="text-[var(--text-small)] text-[#4B5563]">
-              {isHi
-                ? 'ऐप की भाषा चुनें (English या हिन्दी)।'
-                : 'Choose the display language for the entire app.'}
-            </p>
-            <div role="group" aria-label="Language" className="grid grid-cols-2 gap-2">
-              {(
-                [
-                  { key: 'en', label: 'English', sub: 'EN' },
-                  { key: 'hi', label: 'हिन्दी', sub: 'Hindi' }
-                ] as const
-              ).map(({ key, label, sub }) => (
-                <button
-                  key={key}
-                  type="button"
-                  aria-pressed={lang === key}
-                  onClick={() => {
-                    setLang(key);
-                    toast.info(key === 'hi' ? 'भाषा हिन्दी में बदली गई' : 'Language switched to English');
-                  }}
-                  className={`flex flex-col items-center justify-center rounded-[12px] border px-3 py-2.5 transition ${
-                    lang === key
-                      ? 'bg-[#1B2A4A] border-[#1B2A4A] text-[#C9A24B]'
-                      : 'bg-white border-[#E5E7EB] text-[#1F2937] hover:bg-[#F3F5FA]'
-                  }`}
-                >
-                  <span className="text-[var(--text-body)] font-semibold leading-tight">
-                    {label}
-                  </span>
-                  <span
-                    className={`text-[var(--text-small)] mt-0.5 ${
-                      lang === key ? 'text-white/90' : 'text-[#4B5563]'
-                    }`}
-                  >
-                    {sub}
-                  </span>
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="nl-card p-6 space-y-3">
-            <h2 className="nl-section-heading border-b border-[#E5E7EB] pb-2 flex items-center gap-2">
-              <Type className="w-4 h-4 text-[#1B2A4A]" />
-              {isHi ? 'फ़ॉन्ट साइज़' : 'Font Size'}
-            </h2>
-            <p className="text-[var(--text-small)] text-[#4B5563]">
-              {isHi
-                ? 'पूरी वेबसाइट पर पढ़ने के लिए टेक्स्ट का आकार चुनें।'
-                : 'Choose the reading size used across the entire app.'}
-            </p>
-            <div
-              role="group"
-              aria-label="Font size"
-              className="grid grid-cols-2 sm:grid-cols-4 gap-2"
-            >
-              {(
-                [
-                  { key: 'xs', label: 'A−−', sub: isHi ? 'बहुत छोटा' : 'Compact' },
-                  { key: 'sm', label: 'A−', sub: isHi ? 'डिफ़ॉल्ट' : 'Default' },
-                  { key: 'md', label: 'A', sub: isHi ? 'सामान्य' : 'Normal' },
-                  { key: 'lg', label: 'A+', sub: isHi ? 'बड़ा' : 'Large' }
-                ] as const
-              ).map(({ key, label, sub }) => (
-                <button
-                  key={key}
-                  type="button"
-                  aria-pressed={fontSize === key}
-                  onClick={() => changeFontSize(key)}
-                  className={`flex flex-col items-center justify-center rounded-[8px] border px-2 py-2.5 transition ${
-                    fontSize === key
-                      ? 'bg-[#1B2A4A] border-[#1B2A4A] text-[#C9A24B]'
-                      : 'bg-white border-[#E5E7EB] text-[#1F2937] hover:bg-[#F3F5FA]'
-                  }`}
-                >
-                  <span className="text-[var(--text-body)] font-semibold leading-tight">
-                    {label}
-                  </span>
-                  <span
-                    className={`text-[var(--text-small)] mt-0.5 ${
-                      fontSize === key ? 'text-white/90' : 'text-[#4B5563]'
-                    }`}
-                  >
-                    {sub}
-                  </span>
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="nl-card p-6 space-y-4">
-            <h2 className="nl-section-heading border-b border-stone-100 pb-2">
-              Data Backup
-            </h2>
-            <p className="text-[var(--text-table)] text-stone-600">
-              Download a complete JSON export of your clients, cases, hearing history, fee receipts,
-              reminders, and handbook notes.
-            </p>
-            <button onClick={handleExportBackup} className="nl-btn-outline w-full">
-              <Download className="w-4 h-4" />
-              Export Chamber Backup (.json)
+            <button type="submit" disabled={saving} className="nl-btn-primary w-full sm:w-auto">
+              <Save className="w-4 h-4 text-[#C9A24B]" />
+              {saving ? 'Saving…' : isHi ? 'सेव करें' : 'Save Details'}
             </button>
-          </div>
+          </form>
+        )}
 
-          <div className="nl-card p-6 space-y-3 border-red-100">
-            <h2 className="nl-section-heading text-[#B91C1C] border-b border-red-100 pb-2">
-              Sample Data
-            </h2>
-            <p className="text-[var(--text-small)] text-stone-600">
-              Cleanly remove all seeded sample records when you are ready to use CourtRegister with
-              only your own real cases.
-            </p>
+        {/* TAB 3: Collapsible Dropdown Lists for Courts & Hearing Stages */}
+        {tab === 'lists' && (
+          <div className="space-y-2.5">
+            {/* Courts Dropdown */}
+            <div className="nl-card overflow-hidden">
+              <button
+                type="button"
+                onClick={() => setCourtsOpen((v) => !v)}
+                aria-expanded={courtsOpen}
+                className="w-full px-4 py-3 flex items-center justify-between gap-2 text-left hover:bg-[#F8F9FC] transition"
+              >
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="text-[var(--text-body)] font-semibold text-[#1B2A4A]">
+                    {isHi ? 'कोर्ट्स (Courts)' : 'Courts'}
+                  </span>
+                  <span className="rounded-full bg-[#F3F5FA] border border-[#DCE1EA] px-2 py-0.5 text-[12px] font-semibold text-[#4B5563] tabular-nums">
+                    {courts.length}
+                  </span>
+                </div>
+                <ChevronDown
+                  className={`w-4 h-4 text-[#4B5563] shrink-0 transition-transform duration-200 ${
+                    courtsOpen ? 'rotate-180 text-[#1B2A4A]' : ''
+                  }`}
+                />
+              </button>
+
+              {courtsOpen && (
+                <div className="px-4 pb-4 pt-2 border-t border-[#E5E8EF] space-y-2.5">
+                  <div className="flex gap-2">
+                    <input
+                      value={newCourt}
+                      onChange={(e) => setNewCourt(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          addCourt();
+                        }
+                      }}
+                      placeholder={isHi ? 'नया कोर्ट लिखें…' : 'Add court name…'}
+                      className="nl-input flex-1 min-w-0"
+                    />
+                    <button
+                      type="button"
+                      onClick={addCourt}
+                      className="nl-btn-primary px-4 shrink-0"
+                    >
+                      <Plus className="w-4 h-4 text-[#C9A24B]" /> Add
+                    </button>
+                  </div>
+                  <div className="max-h-56 overflow-y-auto divide-y divide-[#F1F3F7] rounded-[10px] border border-[#E5E8EF]">
+                    {courts.length === 0 ? (
+                      <div className="px-3 py-3 text-center text-[var(--text-small)] text-[#4B5563]">
+                        {isHi ? 'कोई कोर्ट नहीं।' : 'No courts added.'}
+                      </div>
+                    ) : (
+                      courts.map((c) => (
+                        <div
+                          key={c}
+                          className="flex items-center justify-between gap-2 px-3 py-2 text-[var(--text-small)] text-[#1B2A4A] bg-white"
+                        >
+                          <span className="truncate font-medium">{c}</span>
+                          <button
+                            type="button"
+                            onClick={() => removeCourt(c)}
+                            aria-label={`Remove ${c}`}
+                            className="p-1 text-[#6B7280] hover:text-[#B91C1C] shrink-0"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Hearing Stages Dropdown */}
+            <div className="nl-card overflow-hidden">
+              <button
+                type="button"
+                onClick={() => setStagesOpen((v) => !v)}
+                aria-expanded={stagesOpen}
+                className="w-full px-4 py-3 flex items-center justify-between gap-2 text-left hover:bg-[#F8F9FC] transition"
+              >
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="text-[var(--text-body)] font-semibold text-[#1B2A4A]">
+                    {isHi ? 'सुनवाई के चरण (Stages)' : 'Hearing Stages'}
+                  </span>
+                  <span className="rounded-full bg-[#F3F5FA] border border-[#DCE1EA] px-2 py-0.5 text-[12px] font-semibold text-[#4B5563] tabular-nums">
+                    {stages.length}
+                  </span>
+                </div>
+                <ChevronDown
+                  className={`w-4 h-4 text-[#4B5563] shrink-0 transition-transform duration-200 ${
+                    stagesOpen ? 'rotate-180 text-[#1B2A4A]' : ''
+                  }`}
+                />
+              </button>
+
+              {stagesOpen && (
+                <div className="px-4 pb-4 pt-2 border-t border-[#E5E8EF] space-y-2.5">
+                  <div className="flex gap-2">
+                    <input
+                      value={newStage}
+                      onChange={(e) => setNewStage(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          addStage();
+                        }
+                      }}
+                      placeholder={isHi ? 'नया चरण लिखें…' : 'Add hearing stage…'}
+                      className="nl-input flex-1 min-w-0"
+                    />
+                    <button
+                      type="button"
+                      onClick={addStage}
+                      className="nl-btn-primary px-4 shrink-0"
+                    >
+                      <Plus className="w-4 h-4 text-[#C9A24B]" /> Add
+                    </button>
+                  </div>
+                  <div className="max-h-56 overflow-y-auto divide-y divide-[#F1F3F7] rounded-[10px] border border-[#E5E8EF]">
+                    {stages.length === 0 ? (
+                      <div className="px-3 py-3 text-center text-[var(--text-small)] text-[#4B5563]">
+                        {isHi ? 'कोई चरण नहीं।' : 'No stages added.'}
+                      </div>
+                    ) : (
+                      stages.map((s) => (
+                        <div
+                          key={s}
+                          className="flex items-center justify-between gap-2 px-3 py-2 text-[var(--text-small)] text-[#1B2A4A] bg-white"
+                        >
+                          <span className="truncate font-medium">{s}</span>
+                          <button
+                            type="button"
+                            onClick={() => removeStage(s)}
+                            aria-label={`Remove ${s}`}
+                            className="p-1 text-[#6B7280] hover:text-[#B91C1C] shrink-0"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+
             <button
-              onClick={handleRemoveSample}
-              className="w-full rounded-lg border border-red-300 bg-red-50 px-3.5 py-2 text-[var(--text-small)] font-semibold text-red-800 hover:bg-red-100 transition"
+              type="button"
+              disabled={saving}
+              onClick={() => saveProfile(courts, stages)}
+              className="nl-btn-primary w-full sm:w-auto"
             >
-              Remove Sample Data
+              <Save className="w-4 h-4 text-[#C9A24B]" />
+              {saving ? 'Saving…' : isHi ? 'लिस्ट सेव करें' : 'Save Lists'}
             </button>
           </div>
-        </div>
+        )}
       </div>
     </AppShell>
   );

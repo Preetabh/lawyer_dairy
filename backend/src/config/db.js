@@ -1,9 +1,34 @@
 const mongoose = require('mongoose');
 
+let cached = global.__mongooseCache;
+if (!cached) {
+  cached = global.__mongooseCache = { conn: null, promise: null };
+}
+
 async function connectDB() {
+  if (cached.conn && mongoose.connection.readyState === 1) {
+    return cached.conn;
+  }
+
   const uri = process.env.MONGO_URI || 'mongodb://127.0.0.1:27017/lawyer_diary';
-  await mongoose.connect(uri);
-  console.log(`MongoDB connected: ${mongoose.connection.host}/${mongoose.connection.name}`);
+
+  if (!cached.promise) {
+    cached.promise = mongoose
+      .connect(uri, {
+        bufferCommands: false
+      })
+      .then((m) => {
+        console.log(`MongoDB connected: ${m.connection.host}/${m.connection.name}`);
+        return m;
+      })
+      .catch((err) => {
+        cached.promise = null;
+        throw err;
+      });
+  }
+
+  cached.conn = await cached.promise;
+  return cached.conn;
 }
 
 module.exports = connectDB;

@@ -25,6 +25,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useLanguage } from '@/context/LanguageContext';
+import { BrandLogo } from './BrandLogo';
 
 interface QuickTile {
   href?: string;
@@ -169,13 +170,18 @@ export function AppShell({
       {/* Ultra-Minimal Top Bar — Date (or Page Controls via topBarContent) & Three-Dot Menu */}
       <header className="no-print sticky top-0 z-50 min-h-[3.5rem] bg-[#1B2A4A] text-white border-b border-[#111B30] shadow-sm">
         <div className="max-w-7xl mx-auto px-3 sm:px-4 h-full flex items-center justify-between gap-2 py-1.5">
-          {/* Left: Page-specific controls (e.g. Cases search/filter) OR Today's Date */}
+          {/* Left: Page-specific controls (e.g. Cases search/filter) OR Logo + Today's Date */}
           {topBarContent ? (
             <div className="flex-1 min-w-0 flex items-center gap-2">{topBarContent}</div>
           ) : (
-            <div className="text-[var(--text-body)] font-semibold text-white tabular-nums truncate">
-              {todayLabel}
-            </div>
+            <Link href="/dashboard" className="flex items-center gap-2.5 min-w-0 hover:opacity-90 transition">
+              <span className="shrink-0 rounded-[7px] overflow-hidden ring-1 ring-white/15 bg-white">
+                <BrandLogo size={32} />
+              </span>
+              <span className="text-[var(--text-body)] font-semibold text-white tabular-nums truncate">
+                {todayLabel}
+              </span>
+            </Link>
           )}
 
           {/* Right: Three-Dot Menu Only */}

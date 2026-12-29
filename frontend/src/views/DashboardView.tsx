@@ -51,6 +51,8 @@ interface CauseItem {
   clientPhone: string;
   client?: { _id: string; name: string; phone: string } | null;
   nextHearingDate: string;
+  previousHearingDate?: string | null;
+  hearingHistory?: { date: string }[];
   notes: string;
   dueFee?: number;
   hearingDueFee?: number;
@@ -61,6 +63,22 @@ const PRIORITY_BADGE: Record<string, string> = {
   High: 'bg-[#D97706]/10 text-[#D97706] border-[#D97706]/30',
   Normal: 'bg-[#2563EB]/10 text-[#2563EB] border-[#2563EB]/30'
 };
+
+function getPreviousHearingDate(item: CauseItem): string | null {
+  if (item.previousHearingDate) return item.previousHearingDate;
+  const dates = (item.hearingHistory || [])
+    .map((h) => (h?.date ? new Date(h.date) : null))
+    .filter((d): d is Date => Boolean(d && !Number.isNaN(d.getTime())))
+    .sort((a, b) => b.getTime() - a.getTime());
+  return dates[0] ? dates[0].toISOString() : null;
+}
+
+function shortDayMonth(dateStr?: string | null): string {
+  if (!dateStr) return '—';
+  const d = new Date(dateStr);
+  if (Number.isNaN(d.getTime())) return '—';
+  return d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' });
+}
 
 function courtInitials(name: string): string {
   const words = (name || 'CT').trim().split(/\s+/);
@@ -777,9 +795,9 @@ function DashboardContent() {
                   key={item._id}
                   className="rounded-[24px] bg-white border border-[#E5E8EF] shadow-[0_4px_16px_rgba(27,42,74,0.06)] p-4 space-y-3 active:scale-[0.99] transition"
                 >
-                  <Link href={`/cases/${item._id}`} className="flex items-center gap-3">
+                  <Link href={`/cases/${item._id}`} className="flex items-start gap-3">
                     <span
-                      className="w-11 h-11 rounded-full flex items-center justify-center text-[var(--text-small)] font-semibold shrink-0 bg-[#F3F5FA] text-[#1B2A4A]"
+                      className="w-11 h-11 rounded-full flex items-center justify-center text-[var(--text-small)] font-semibold shrink-0 bg-[#F3F5FA] text-[#1B2A4A] mt-0.5"
                       style={{ border: `2px solid ${ringColor}` }}
                     >
                       {courtInitials(item.bench || item.court)}
@@ -790,6 +808,24 @@ function DashboardContent() {
                       </div>
                       <div className="text-[var(--text-small)] text-[#4B5563] mt-0.5 truncate tabular-nums">
                         {item.caseNumber} · {item.court}
+                      </div>
+                    </div>
+                    <div className="shrink-0 text-right space-y-1 pl-2 border-l border-[#E5E8EF]">
+                      <div className="leading-tight">
+                        <div className="text-[10px] font-semibold uppercase tracking-wide text-[#6B7280]">
+                          Prev
+                        </div>
+                        <div className="text-[12px] font-semibold text-[#374151] tabular-nums whitespace-nowrap">
+                          {shortDayMonth(getPreviousHearingDate(item))}
+                        </div>
+                      </div>
+                      <div className="leading-tight">
+                        <div className="text-[10px] font-semibold uppercase tracking-wide text-[#2563EB]">
+                          Next
+                        </div>
+                        <div className="text-[12px] font-semibold text-[#1B2A4A] tabular-nums whitespace-nowrap">
+                          {shortDayMonth(item.nextHearingDate)}
+                        </div>
                       </div>
                     </div>
                   </Link>

@@ -14,8 +14,5 @@ export default defineConfig({
   security: {
     checkOrigin: false
   },
-  integrations: [react()],
-  vite: {
-    envPrefix: ['PUBLIC_', 'NEXT_PUBLIC_']
-  }
+  integrations: [react()]
 });

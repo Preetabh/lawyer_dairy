@@ -112,8 +112,14 @@ async function enrichCasesWithFees(ownerId, cases) {
       0
     );
     const dueFee = caseDueFee > 0 ? caseDueFee : hearingDueFee;
+    const historyDates = (obj.hearingHistory || [])
+      .map((h) => (h?.date ? new Date(h.date) : null))
+      .filter((d) => d && !Number.isNaN(d.getTime()))
+      .sort((a, b) => b.getTime() - a.getTime());
+    const previousHearingDate = historyDates[0] ? historyDates[0].toISOString() : null;
     return {
       ...obj,
+      previousHearingDate,
       paidFee,
       caseDueFee,
       hearingDueFee,

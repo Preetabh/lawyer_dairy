@@ -1,17 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
-import Link from '@/lib/link';
 import { AppShell } from '@/components/AppShell';
 import { useAuth, type UserProfile } from '@/context/AuthContext';
 import { useLanguage } from '@/context/LanguageContext';
 import { apiFetch } from '@/lib/api';
 import {
   Camera,
+  Pencil,
   Trash2,
   Save,
   CheckCircle2,
   AlertCircle,
   Loader2,
-  Settings,
+  X,
+  RotateCw,
+  ZoomIn,
+  ZoomOut,
   Mail,
   BadgeCheck,
   Phone,
@@ -32,6 +35,13 @@ export default function ProfilePage() {
   });
   const [saving, setSaving] = useState(false);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const [photoOpen, setPhotoOpen] = useState(false);
+  const [editSrc, setEditSrc] = useState<string | null>(null);
+  const [zoom, setZoom] = useState(1);
+  const [rotation, setRotation] = useState(0);
+  const [offset, setOffset] = useState({ x: 0, y: 0 });
+  const dragRef = useRef<{ x: number; y: number; ox: number; oy: number } | null>(null);
+  const editImgRef = useRef<HTMLImageElement | null>(null);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
 
@@ -53,7 +63,15 @@ export default function ProfilePage() {
     .map((s) => s[0]?.toUpperCase() || '')
     .join('');
 
-  const handlePhotoChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const closeEditor = () => {
+    if (editSrc) URL.revokeObjectURL(editSrc);
+    setEditSrc(null);
+    setZoom(1);
+    setRotation(0);
+    setOffset({ x: 0, y: 0 });
+  };
+
+  const handlePhotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
@@ -78,15 +96,61 @@ export default function ProfilePage() {
       return;
     }
 
+    if (editSrc) URL.revokeObjectURL(editSrc);
+    const objectUrl = URL.createObjectURL(file);
+    setZoom(1);
+    setRotation(0);
+    setOffset({ x: 0, y: 0 });
+    setEditSrc(objectUrl);
+  };
+
+  const handleSaveEditedPhoto = async () => {
+    const img = editImgRef.current;
+    if (!img || !editSrc) return;
+
     setUploadingPhoto(true);
+    setError('');
+    setMessage('');
     try {
+      const OUT = 512;
+      const VIEW = 260;
+      const scaleRatio = OUT / VIEW;
+
+      const canvas = document.createElement('canvas');
+      canvas.width = OUT;
+      canvas.height = OUT;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) throw new Error('Canvas not supported');
+
+      ctx.fillStyle = '#1B2A4A';
+      ctx.fillRect(0, 0, OUT, OUT);
+
+      const baseScale = Math.max(VIEW / img.naturalWidth, VIEW / img.naturalHeight);
+      const totalScale = baseScale * zoom * scaleRatio;
+
+      ctx.save();
+      ctx.translate(OUT / 2 + offset.x * scaleRatio, OUT / 2 + offset.y * scaleRatio);
+      ctx.rotate((rotation * Math.PI) / 180);
+      ctx.scale(totalScale, totalScale);
+      ctx.drawImage(img, -img.naturalWidth / 2, -img.naturalHeight / 2);
+      ctx.restore();
+
+      const blob: Blob = await new Promise((resolve, reject) =>
+        canvas.toBlob(
+          (b) => (b ? resolve(b) : reject(new Error('Failed to export image'))),
+          'image/jpeg',
+          0.92
+        )
+      );
+
       const fd = new FormData();
-      fd.append('avatar', file);
+      fd.append('avatar', blob, 'avatar.jpg');
       const data = await apiFetch<{ user: UserProfile }>('/auth/avatar', {
         method: 'POST',
         body: fd
       });
       setUser(data.user);
+      closeEditor();
       setMessage(isHi ? 'प्रोफ़ाइल फ़ोटो अपडेट हो गई।' : 'Profile photo updated.');
     } catch (err: any) {
       setError(
@@ -108,6 +172,7 @@ export default function ProfilePage() {
         method: 'DELETE'
       });
       setUser(data.user);
+      setPhotoOpen(false);
       setMessage(isHi ? 'प्रोफ़ाइल फ़ोटो हटा दी गई।' : 'Profile photo removed.');
     } catch (err: any) {
       setError(err.message || (isHi ? 'फ़ोटो नहीं हट पाई।' : 'Could not remove photo.'));
@@ -142,19 +207,8 @@ export default function ProfilePage() {
   return (
     <AppShell>
       <div className="max-w-3xl mx-auto space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h1 className="nl-page-title">{isHi ? 'मेरी प्रोफ़ाइल' : 'My Profile'}</h1>
-            <p className="text-[var(--text-table)] text-[#4B5563] mt-0.5">
-              {isHi
-                ? 'अपनी फ़ोटो, नाम और चैंबर जानकारी यहाँ से अपडेट करें।'
-                : 'Manage your profile photo, contact details, and chamber information.'}
-            </p>
-          </div>
-          <Link href="/settings" className="nl-btn-outline">
-            <Settings className="w-4 h-4 text-[#1B2A4A]" />
-            {isHi ? 'सेटिंग्स व बैकअप' : 'Settings & Backup'}
-          </Link>
+        <div>
+          <h1 className="nl-page-title">{isHi ? 'मेरी प्रोफ़ाइल' : 'My Profile'}</h1>
         </div>
 
         {message && (
@@ -173,30 +227,41 @@ export default function ProfilePage() {
           </div>
         )}
 
-        {/* Profile Photo Card (Cloudinary) */}
+        {/* Profile Photo Card */}
         <section className="nl-card p-5 border-l-[4px] border-l-[#1B2A4A]">
           <div className="flex flex-col sm:flex-row sm:items-center gap-4">
             <div className="relative shrink-0 self-start">
-              {user?.avatarUrl ? (
-                <img
-                  src={user.avatarUrl}
-                  alt={user.name}
-                  className="w-24 h-24 rounded-full object-cover border-[3px] border-[#1B2A4A] shadow-sm bg-[#F3F5FA]"
-                />
-              ) : (
-                <div className="w-24 h-24 rounded-full bg-[#1B2A4A] border-[3px] border-[#C9A24B] text-[#C9A24B] flex items-center justify-center text-[var(--text-title)] font-semibold shadow-sm">
-                  {initials || 'AV'}
-                </div>
-              )}
+              <button
+                type="button"
+                onClick={() => (user?.avatarUrl ? setPhotoOpen(true) : fileRef.current?.click())}
+                aria-label={user?.avatarUrl ? 'View profile photo' : 'Upload profile photo'}
+                className="block rounded-full focus:outline-none focus:ring-2 focus:ring-[#C9A24B]"
+              >
+                {user?.avatarUrl ? (
+                  <img
+                    src={user.avatarUrl}
+                    alt={user.name}
+                    className="w-24 h-24 rounded-full object-cover border-[3px] border-[#1B2A4A] shadow-sm bg-[#F3F5FA] hover:opacity-95 transition"
+                  />
+                ) : (
+                  <div className="w-24 h-24 rounded-full bg-[#1B2A4A] border-[3px] border-[#C9A24B] flex items-center justify-center shadow-sm">
+                    <span className="text-[var(--text-title)] font-semibold" style={{ color: '#C9A24B' }}>
+                      {initials || 'AV'}
+                    </span>
+                  </div>
+                )}
+              </button>
               <button
                 type="button"
                 disabled={uploadingPhoto}
                 onClick={() => fileRef.current?.click()}
-                aria-label={isHi ? 'फ़ोटो बदलें' : 'Change photo'}
-                className="absolute bottom-0 right-0 w-11 h-11 rounded-full bg-[#1B2A4A] border-2 border-white text-[#C9A24B] flex items-center justify-center shadow hover:bg-[#24375E] transition"
+                aria-label={user?.avatarUrl ? (isHi ? 'फ़ोटो एडिट करें' : 'Edit photo') : (isHi ? 'फ़ोटो अपलोड करें' : 'Upload photo')}
+                className="absolute bottom-0 right-0 w-9 h-9 rounded-full bg-[#1B2A4A] border-2 border-white text-[#C9A24B] flex items-center justify-center shadow hover:bg-[#24375E] transition"
               >
                 {uploadingPhoto ? (
                   <Loader2 className="w-4 h-4 animate-spin" />
+                ) : user?.avatarUrl ? (
+                  <Pencil className="w-4 h-4" />
                 ) : (
                   <Camera className="w-4 h-4" />
                 )}
@@ -234,15 +299,19 @@ export default function ProfilePage() {
                   onClick={() => fileRef.current?.click()}
                   className="nl-btn-primary"
                 >
-                  <Camera className="w-4 h-4 text-[#C9A24B]" />
+                  {user?.avatarUrl ? (
+                    <Pencil className="w-4 h-4 text-[#C9A24B]" />
+                  ) : (
+                    <Camera className="w-4 h-4 text-[#C9A24B]" />
+                  )}
                   {uploadingPhoto
                     ? isHi
                       ? 'अपलोड हो रहा है…'
                       : 'Uploading…'
                     : user?.avatarUrl
                     ? isHi
-                      ? 'फ़ोटो बदलें'
-                      : 'Change Photo'
+                      ? 'फ़ोटो एडिट करें'
+                      : 'Edit Photo'
                     : isHi
                     ? 'फ़ोटो अपलोड करें'
                     : 'Upload Photo'}
@@ -260,9 +329,7 @@ export default function ProfilePage() {
                 )}
               </div>
               <p className="text-[var(--text-small)] text-[#4B5563]">
-                {isHi
-                  ? 'JPG, PNG या WEBP · अधिकतम 5 MB · Cloudinary पर सुरक्षित'
-                  : 'JPG, PNG, or WEBP · Max 5 MB · Stored on Cloudinary'}
+                {isHi ? 'JPG, PNG या WEBP · अधिकतम 5 MB' : 'JPG, PNG, or WEBP · Max 5 MB'}
               </p>
             </div>
           </div>
@@ -371,6 +438,182 @@ export default function ProfilePage() {
           </div>
         </form>
       </div>
+
+      {/* Full-Screen Profile Photo Viewer */}
+      {photoOpen && user?.avatarUrl && (
+        <div
+          className="fixed inset-0 z-[90] bg-black flex flex-col"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Profile photo full screen"
+        >
+          <div className="flex items-center justify-between px-4 py-3 text-white bg-black/60 shrink-0">
+            <span className="font-semibold text-[var(--text-body)] truncate pr-2">
+              {user.name}
+            </span>
+            <button
+              type="button"
+              onClick={() => setPhotoOpen(false)}
+              aria-label="Close full screen preview"
+              className="w-10 h-10 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center shrink-0"
+            >
+              <X className="w-5 h-5 text-white" />
+            </button>
+          </div>
+
+          <div
+            className="flex-1 flex items-center justify-center p-2 overflow-hidden"
+            onClick={() => setPhotoOpen(false)}
+          >
+            <img
+              src={user.avatarUrl}
+              alt={user.name}
+              onClick={(e) => e.stopPropagation()}
+              className="max-w-full max-h-full w-auto h-auto object-contain select-none"
+            />
+          </div>
+
+          <div className="flex items-center justify-center gap-3 px-4 py-4 pb-safe bg-black/60 shrink-0">
+            <button
+              type="button"
+              disabled={uploadingPhoto}
+              onClick={() => {
+                setPhotoOpen(false);
+                fileRef.current?.click();
+              }}
+              className="nl-btn-primary px-6"
+            >
+              <Pencil className="w-4 h-4 text-[#C9A24B]" />
+              {isHi ? 'एडिट करें' : 'Edit Photo'}
+            </button>
+            <button
+              type="button"
+              disabled={uploadingPhoto}
+              onClick={handleRemovePhoto}
+              className="nl-btn-outline bg-white/10 border-white/25 text-white hover:bg-[#B91C1C]"
+            >
+              <Trash2 className="w-4 h-4" />
+              {isHi ? 'हटाएँ' : 'Remove'}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Photo Crop / Zoom / Rotate Editor Before Upload */}
+      {editSrc && (
+        <div
+          className="fixed inset-0 z-[95] bg-black/95 flex flex-col"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Edit profile photo"
+        >
+          <div className="flex items-center justify-between px-4 py-3 text-white shrink-0">
+            <span className="font-semibold text-[var(--text-body)]">
+              {isHi ? 'फ़ोटो एडिट करें' : 'Edit Photo'}
+            </span>
+            <button
+              type="button"
+              disabled={uploadingPhoto}
+              onClick={closeEditor}
+              aria-label="Cancel photo edit"
+              className="w-10 h-10 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center"
+            >
+              <X className="w-5 h-5 text-white" />
+            </button>
+          </div>
+
+          <div className="flex-1 flex flex-col items-center justify-center gap-5 px-4 overflow-hidden">
+            <div
+              className="relative w-[260px] h-[260px] rounded-full overflow-hidden border-[3px] border-[#C9A24B] bg-[#1B2A4A] touch-none cursor-grab active:cursor-grabbing select-none shadow-2xl"
+              onPointerDown={(e) => {
+                (e.currentTarget as HTMLDivElement).setPointerCapture(e.pointerId);
+                dragRef.current = { x: e.clientX, y: e.clientY, ox: offset.x, oy: offset.y };
+              }}
+              onPointerMove={(e) => {
+                if (!dragRef.current) return;
+                setOffset({
+                  x: dragRef.current.ox + (e.clientX - dragRef.current.x),
+                  y: dragRef.current.oy + (e.clientY - dragRef.current.y)
+                });
+              }}
+              onPointerUp={() => {
+                dragRef.current = null;
+              }}
+              onPointerCancel={() => {
+                dragRef.current = null;
+              }}
+            >
+              <img
+                ref={editImgRef}
+                src={editSrc}
+                alt="Crop preview"
+                draggable={false}
+                className="absolute left-1/2 top-1/2 max-w-none max-h-none min-w-full min-h-full object-cover pointer-events-none select-none"
+                style={{
+                  transform: `translate(calc(-50% + ${offset.x}px), calc(-50% + ${offset.y}px)) rotate(${rotation}deg) scale(${zoom})`,
+                  transformOrigin: 'center center'
+                }}
+              />
+            </div>
+
+            <div className="w-full max-w-[280px] flex items-center gap-3 text-white">
+              <ZoomOut className="w-4 h-4 text-white/75 shrink-0" />
+              <input
+                type="range"
+                min={0.3}
+                max={3}
+                step={0.05}
+                value={zoom}
+                onChange={(e) => setZoom(parseFloat(e.target.value))}
+                aria-label="Zoom"
+                className="flex-1 accent-[#C9A24B]"
+              />
+              <ZoomIn className="w-4 h-4 text-white/75 shrink-0" />
+              <button
+                type="button"
+                onClick={() => setRotation((r) => (r + 90) % 360)}
+                aria-label="Rotate 90 degrees"
+                className="w-9 h-9 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center shrink-0"
+              >
+                <RotateCw className="w-4 h-4 text-[#C9A24B]" />
+              </button>
+            </div>
+            <p className="text-[12px] text-white/60">
+              {isHi ? 'फ़ोटो को खींचकर सही जगह सेट करें' : 'Drag photo to position inside the circle'}
+            </p>
+          </div>
+
+          <div className="flex items-center justify-center gap-3 px-4 py-4 pb-safe shrink-0 bg-black/60">
+            <button
+              type="button"
+              disabled={uploadingPhoto}
+              onClick={closeEditor}
+              className="nl-btn-outline bg-white/10 border-white/25 text-white hover:bg-white/20 px-5"
+            >
+              {isHi ? 'रद्द करें' : 'Cancel'}
+            </button>
+            <button
+              type="button"
+              disabled={uploadingPhoto}
+              onClick={handleSaveEditedPhoto}
+              className="nl-btn-primary px-6"
+            >
+              {uploadingPhoto ? (
+                <Loader2 className="w-4 h-4 animate-spin text-[#C9A24B]" />
+              ) : (
+                <Save className="w-4 h-4 text-[#C9A24B]" />
+              )}
+              {uploadingPhoto
+                ? isHi
+                  ? 'अपलोड हो रहा है…'
+                  : 'Uploading…'
+                : isHi
+                ? 'सेव व अपलोड'
+                : 'Save & Upload'}
+            </button>
+          </div>
+        </div>
+      )}
     </AppShell>
   );
 }

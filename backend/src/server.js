@@ -1,6 +1,7 @@
 require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
+const mongoose = require('mongoose');
 const connectDB = require('./config/db');
 
 const authRoutes = require('./routes/auth');
@@ -16,7 +17,7 @@ const importRoutes = require('./routes/import');
 const app = express();
 
 const allowedOrigins = process.env.CLIENT_URL
-  ? process.env.CLIENT_URL.split(',').map((s) => s.trim())
+  ? process.env.CLIENT_URL.split(',').map((s) => s.trim().replace(/\/$/, ''))
   : [];
 
 const LOCAL_LAN_ORIGIN =
@@ -26,8 +27,9 @@ app.use(
   cors({
     origin: (origin, cb) => {
       if (!origin) return cb(null, true);
-      if (allowedOrigins.includes(origin)) return cb(null, true);
-      if (process.env.NODE_ENV !== 'production' && LOCAL_LAN_ORIGIN.test(origin)) {
+      const cleanOrigin = origin.replace(/\/$/, '');
+      if (allowedOrigins.includes(cleanOrigin)) return cb(null, true);
+      if (process.env.NODE_ENV !== 'production' && LOCAL_LAN_ORIGIN.test(cleanOrigin)) {
         return cb(null, true);
       }
       return cb(new Error('Not allowed by CORS'));
@@ -37,8 +39,54 @@ app.use(
 );
 app.use(express.json({ limit: '10mb' }));
 
-app.get('/api/health', (_req, res) => {
-  res.json({ status: 'ok', service: 'NyayaLedger API', time: new Date().toISOString() });
+function healthPayload() {
+  const states = {
+    0: 'disconnected',
+    1: 'connected',
+    2: 'connecting',
+    3: 'disconnecting'
+  };
+  return {
+    status: 'ok',
+    service: 'CourtRegister API',
+    version: 'v1',
+    db: states[mongoose.connection.readyState] || 'unknown',
+    uptime: Math.round(process.uptime()),
+    time: new Date().toISOString()
+  };
+}
+
+// Health check routes (no auth required)
+app.get('/api/v1/health', async (_req, res) => {
+  try {
+    await connectDB();
+    res.status(200).json(healthPayload());
+  } catch (err) {
+    res.status(503).json({ ...healthPayload(), status: 'degraded', error: err.message });
+  }
+});
+
+app.get('/api/health', async (_req, res) => {
+  try {
+    await connectDB();
+    res.status(200).json(healthPayload());
+  } catch (err) {
+    res.status(503).json({ ...healthPayload(), status: 'degraded', error: err.message });
+  }
+});
+
+app.get('/', (_req, res) => {
+  res.json({ status: 'ok', service: 'CourtRegister API', health: '/api/v1/health' });
+});
+
+// Ensure MongoDB connection before API routes (serverless-safe cached connection)
+app.use('/api', async (_req, _res, next) => {
+  try {
+    await connectDB();
+    next();
+  } catch (err) {
+    next(err);
+  }
 });
 
 app.use('/api/auth', authRoutes);
@@ -68,13 +116,17 @@ app.use((err, _req, res, _next) => {
 
 const PORT = process.env.PORT || 5001;
 
-connectDB()
-  .then(() => {
-    app.listen(PORT, () => {
-      console.log(`NyayaLedger API running on http://localhost:${PORT}`);
+if (require.main === module) {
+  connectDB()
+    .then(() => {
+      app.listen(PORT, () => {
+        console.log(`CourtRegister API running on http://localhost:${PORT}`);
+      });
+    })
+    .catch((err) => {
+      console.error('Failed to connect to MongoDB:', err.message);
+      process.exit(1);
     });
-  })
-  .catch((err) => {
-    console.error('Failed to connect to MongoDB:', err.message);
-    process.exit(1);
-  });
+}
+
+module.exports = app;

@@ -208,7 +208,7 @@ export default function CalendarPage() {
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
         {/* Left Column — Minimal Rounded Calendar + Day Agenda */}
-        <div className="lg:col-span-7 space-y-3.5 min-w-0 w-full">
+        <div className="lg:col-span-7 space-y-2 min-w-0 w-full">
           {/* Minimal Month Controls (< Today >) */}
           <div className="flex items-center justify-between gap-2 px-0.5 min-w-0">
             <h2 className="nl-section-heading truncate min-w-0">{monthLabel}</h2>
@@ -216,43 +216,43 @@ export default function CalendarPage() {
               <button
                 type="button"
                 onClick={() => shiftMonth(-1)}
-                className="min-w-[44px] min-h-[44px] rounded-full flex items-center justify-center hover:bg-white/80 active:scale-95 transition"
+                className="min-w-[36px] min-h-[36px] rounded-full flex items-center justify-center hover:bg-white/80 active:scale-95 transition"
                 aria-label="Previous month"
               >
-                <ChevronLeft className="w-5 h-5" />
+                <ChevronLeft className="w-4 h-4" />
               </button>
               <button
                 type="button"
                 onClick={jumpToday}
-                className="min-h-[44px] px-2.5 rounded-full text-[var(--text-table)] font-semibold hover:bg-white/80 transition whitespace-nowrap"
+                className="min-h-[36px] px-2 rounded-full text-[var(--text-small)] font-semibold hover:bg-white/80 transition whitespace-nowrap"
               >
                 Today
               </button>
               <button
                 type="button"
                 onClick={() => shiftMonth(1)}
-                className="min-w-[44px] min-h-[44px] rounded-full flex items-center justify-center hover:bg-white/80 active:scale-95 transition"
+                className="min-w-[36px] min-h-[36px] rounded-full flex items-center justify-center hover:bg-white/80 active:scale-95 transition"
                 aria-label="Next month"
               >
-                <ChevronRight className="w-5 h-5" />
+                <ChevronRight className="w-4 h-4" />
               </button>
             </div>
           </div>
 
           {/* Rounded Calendar Surface Card */}
-          <div className="rounded-[24px] bg-white border border-[#E5E8EF] shadow-[0_4px_16px_rgba(27,42,74,0.055)] p-2.5 sm:p-5 overflow-hidden">
-            <div className="grid grid-cols-7 text-center text-[var(--text-small)] font-semibold text-[#4B5563] uppercase mb-1.5">
+          <div className="rounded-[20px] bg-white border border-[#E5E8EF] shadow-[0_4px_16px_rgba(27,42,74,0.055)] p-2 sm:p-3.5 overflow-hidden">
+            <div className="grid grid-cols-7 text-center text-[var(--text-small)] font-semibold text-[#4B5563] uppercase mb-0.5">
               {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((d, i) => (
-                <div key={i} className="py-1">
+                <div key={i} className="py-0.5">
                   {d}
                 </div>
               ))}
             </div>
 
             {calMode === 'month' ? (
-              <div className="grid grid-cols-7 gap-y-1 text-center">
+              <div className="grid grid-cols-7 gap-y-0.5 text-center">
                 {Array.from({ length: firstDay }).map((_, i) => (
-                  <div key={`empty-${i}`} className="min-h-[44px]" />
+                  <div key={`empty-${i}`} className="min-h-[36px]" />
                 ))}
                 {Array.from({ length: daysInMonth }).map((_, idx) => {
                   const day = idx + 1;
@@ -269,7 +269,7 @@ export default function CalendarPage() {
                         setSelectedIso(iso);
                         setForm((prev) => ({ ...prev, dueDate: iso }));
                       }}
-                      className={`mx-auto w-full max-w-[44px] h-[44px] rounded-full flex flex-col items-center justify-center relative transition tabular-nums ${
+                      className={`mx-auto w-full max-w-[36px] h-[36px] rounded-full flex flex-col items-center justify-center relative transition tabular-nums ${
                         isSelected
                           ? 'bg-[#1B2A4A] text-white font-semibold shadow-md'
                           : isToday
@@ -279,7 +279,7 @@ export default function CalendarPage() {
                     >
                       <span className="text-[var(--text-table)] leading-none">{day}</span>
                       {(hasCases || hasRem) && (
-                        <span className="flex items-center gap-0.5 mt-1">
+                        <span className="flex items-center gap-0.5 mt-0.5">
                           {hasCases && (
                             <span
                               className="w-1.5 h-1.5 rounded-full"
@@ -344,8 +344,8 @@ export default function CalendarPage() {
           </div>
 
           {/* Open Selected-Day Agenda */}
-          <div className="space-y-3 pt-1 min-w-0">
-            <div className="flex items-start justify-between gap-2 px-0.5 min-w-0">
+          <div className="space-y-2 pt-0.5 min-w-0">
+            <div className="flex items-center justify-between gap-2 px-0.5 min-w-0">
               <div className="min-w-0 flex-1">
                 <h2 className="nl-section-heading leading-tight truncate">{selectedLabel}</h2>
                 <p className="text-[var(--text-small)] text-[#4B5563] mt-0.5 tabular-nums">
@@ -356,18 +356,18 @@ export default function CalendarPage() {
               </div>
               <Link
                 href="/hearings/new"
-                className="inline-flex items-center gap-1 min-h-[44px] px-3 rounded-full bg-white border border-[#DCE1EA] text-[var(--text-small)] font-semibold text-[#1B2A4A] hover:bg-[#F3F5FA] shadow-sm transition shrink-0 whitespace-nowrap"
+                className="inline-flex items-center gap-1 min-h-[38px] px-3 rounded-full bg-white border border-[#DCE1EA] text-[var(--text-small)] font-semibold text-[#1B2A4A] hover:bg-[#F3F5FA] shadow-sm transition shrink-0 whitespace-nowrap"
               >
                 <Plus className="w-4 h-4" /> Hearing
               </Link>
             </div>
 
             {dayCases.length === 0 && dayReminders.length === 0 ? (
-              <p className="text-[var(--text-table)] text-[#4B5563] py-6 text-center">
+              <p className="text-[var(--text-table)] text-[#4B5563] py-4 text-center">
                 Nothing scheduled for this day.
               </p>
             ) : (
-              <div className="space-y-2.5 min-w-0">
+              <div className="space-y-2 min-w-0">
                 {dayCases.map((c) => {
                   const dObj = new Date(c.nextHearingDate);
                   const dNum = Number.isNaN(dObj.getTime())
@@ -382,7 +382,7 @@ export default function CalendarPage() {
                     <Link
                       key={c._id}
                       href={`/cases/${c._id}`}
-                      className="flex items-center gap-3 w-full min-w-0 overflow-hidden rounded-[24px] bg-white border border-[#E5E8EF] shadow-[0_4px_14px_rgba(27,42,74,0.06)] p-3.5 active:scale-[0.99] transition"
+                      className="flex items-center gap-3 w-full min-w-0 overflow-hidden rounded-[18px] bg-white border border-[#E5E8EF] shadow-[0_4px_14px_rgba(27,42,74,0.06)] p-2.5 sm:p-3 active:scale-[0.99] transition"
                     >
                       <div className="w-[48px] h-[48px] rounded-[14px] bg-[#2563EB]/10 border border-[#2563EB]/25 flex flex-col items-center justify-center shrink-0 tabular-nums leading-tight">
                         <span className="text-[var(--text-body)] font-semibold text-[#1B2A4A]">

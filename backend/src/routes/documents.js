@@ -16,8 +16,14 @@ const {
 const router = express.Router();
 router.use(protect);
 
-const UPLOADS_ROOT = path.join(__dirname, '..', '..', 'uploads');
-fs.mkdirSync(UPLOADS_ROOT, { recursive: true });
+const UPLOADS_ROOT = process.env.VERCEL
+  ? path.join('/tmp', 'uploads')
+  : path.join(__dirname, '..', '..', 'uploads');
+try {
+  fs.mkdirSync(UPLOADS_ROOT, { recursive: true });
+} catch {
+  // Read-only serverless filesystem fallback — Cloudinary is used in production
+}
 
 const ALLOWED_EXTENSIONS = new Set([
   '.pdf',
