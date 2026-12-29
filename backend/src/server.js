@@ -16,27 +16,39 @@ const importRoutes = require('./routes/import');
 
 const app = express();
 
-const allowedOrigins = process.env.CLIENT_URL
-  ? process.env.CLIENT_URL.split(',').map((s) => s.trim().replace(/\/$/, ''))
-  : [];
+const allowedOrigins = [
+  'https://lawyer-dairy-n4qh.vercel.app',
+  'https://lawyer-dairy.vercel.app',
+  ...(process.env.CLIENT_URL
+    ? process.env.CLIENT_URL.split(',').map((s) => s.trim().replace(/\/$/, ''))
+    : [])
+];
 
 const LOCAL_LAN_ORIGIN =
   /^https?:\/\/(localhost|127\.0\.0\.1|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[0-1])\.\d+\.\d+)(:\d+)?$/;
 
-app.use(
-  cors({
-    origin: (origin, cb) => {
-      if (!origin) return cb(null, true);
-      const cleanOrigin = origin.replace(/\/$/, '');
-      if (allowedOrigins.includes(cleanOrigin)) return cb(null, true);
-      if (process.env.NODE_ENV !== 'production' && LOCAL_LAN_ORIGIN.test(cleanOrigin)) {
-        return cb(null, true);
-      }
-      return cb(new Error('Not allowed by CORS'));
-    },
-    credentials: true
-  })
-);
+const VERCEL_PREVIEW_ORIGIN = /^https:\/\/lawyer-dairy(-[a-z0-9-]+)?\.vercel\.app$/i;
+
+const corsOptions = {
+  origin: (origin, cb) => {
+    if (!origin) return cb(null, true);
+    const cleanOrigin = origin.replace(/\/$/, '');
+    if (
+      allowedOrigins.includes(cleanOrigin) ||
+      VERCEL_PREVIEW_ORIGIN.test(cleanOrigin) ||
+      (process.env.NODE_ENV !== 'production' && LOCAL_LAN_ORIGIN.test(cleanOrigin))
+    ) {
+      return cb(null, true);
+    }
+    return cb(new Error('Not allowed by CORS'));
+  },
+  credentials: true,
+  methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization']
+};
+
+app.use(cors(corsOptions));
+app.options('*', cors(corsOptions));
 app.use(express.json({ limit: '10mb' }));
 
 function healthPayload() {
