@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import Link from '@/lib/link';
 import { useRouter } from '@/lib/navigation';
 import { useAuth } from '@/context/AuthContext';
@@ -16,6 +16,7 @@ export default function LoginPage() {
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [passkeyLoading, setPasskeyLoading] = useState(false);
+  const passwordRef = useRef<HTMLInputElement>(null);
 
   const isHi = lang === 'hi';
 
@@ -164,6 +165,13 @@ export default function LoginPage() {
                   aria-describedby={error ? 'login-error' : undefined}
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && !password) {
+                      e.preventDefault();
+                      passwordRef.current?.focus();
+                    }
+                  }}
+                  enterKeyHint="next"
                   placeholder="advocate@example.in"
                   className="nl-input"
                 />
@@ -183,6 +191,7 @@ export default function LoginPage() {
                 </div>
                 <div className="relative">
                   <input
+                    ref={passwordRef}
                     id="login-password"
                     name="password"
                     type={showPassword ? 'text' : 'password'}
