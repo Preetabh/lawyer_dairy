@@ -45,12 +45,6 @@ export default function LoginPage() {
     }
   };
 
-  const fillDemo = () => {
-    setEmail('advocate@nyayaledger.in');
-    setPassword('Advocate@123');
-    setError('');
-  };
-
   return (
     <div
       data-lang={lang}
@@ -201,16 +195,6 @@ export default function LoginPage() {
                 )}
               </button>
             </form>
-
-            <div className="mt-4 pt-3.5 border-t border-[#E5E7EB] text-center">
-              <button
-                type="button"
-                onClick={fillDemo}
-                className="text-[var(--text-small)] font-normal text-[#4B5563] hover:text-[#1B2A4A] underline underline-offset-2 transition"
-              >
-                {isHi ? 'डेमो खाता भरें' : 'Use demo account'}
-              </button>
-            </div>
           </div>
 
           <p className="mt-4 text-center text-[var(--text-table)] text-[#4B5563]">
