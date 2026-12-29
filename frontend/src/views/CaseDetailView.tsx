@@ -760,17 +760,7 @@ export default function CaseDetailPage() {
                   <Paperclip className="w-4 h-4 text-[#C9A24B]" />
                   Add files
                 </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('docs')}
-                  className="nl-btn-outline tabular-nums"
-                >
-                  View all ({docs.length})
-                </button>
               </div>
-              <p className="text-[var(--text-small)] text-[#4B5563]">
-                Attach scans, orders, vakalatnama, and filings so everything for this case lives securely on Cloudinary.
-              </p>
             </div>
           </section>
 
@@ -1135,7 +1125,7 @@ export default function CaseDetailPage() {
                 />
                 <button type="submit" disabled={uploading} className="nl-btn-primary w-full">
                   <FileUp className="w-4 h-4 text-[#C9A24B]" />
-                  {uploading ? 'Uploading…' : 'Upload to Cloudinary'}
+                  {uploading ? 'Uploading…' : 'Upload Document'}
                 </button>
               </form>
             </div>

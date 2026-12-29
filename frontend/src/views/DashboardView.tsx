@@ -742,10 +742,7 @@ function DashboardContent() {
       ) : hearings.length === 0 ? (
         <div className="nl-card p-8 sm:p-10 text-center">
           <CalendarCheck className="w-9 h-9 text-[#4B5563]/40 mx-auto mb-2" />
-          <h3 className="nl-card-title">No hearings for {formatDate(dateStr)}</h3>
-          <p className="text-[var(--text-table)] text-[#4B5563] mt-1 mb-4">
-            Switch to Today/Tomorrow above or add a case in the register.
-          </p>
+          <h3 className="nl-card-title mb-4">No hearings for {formatDate(dateStr)}</h3>
           <Link href="/cases/new" className="nl-btn-primary">
             <Plus className="w-4 h-4 text-[#C9A24B]" /> {t('add_case')}
           </Link>

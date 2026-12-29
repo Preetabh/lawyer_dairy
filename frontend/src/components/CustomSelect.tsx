@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
-import { ChevronDown, Check, Search, X } from 'lucide-react';
+import { ChevronDown, Check } from 'lucide-react';
 
 export interface SelectOption {
   value: string;
@@ -29,12 +28,11 @@ export function CustomSelect({
   label,
   className = '',
   disabled = false,
-  searchable,
+  searchable: _searchable,
   id,
   ariaLabel
 }: CustomSelectProps) {
   const [open, setOpen] = useState(false);
-  const [search, setSearch] = useState('');
   const containerRef = useRef<HTMLDivElement>(null);
 
   const normalized: SelectOption[] = useMemo(
@@ -46,23 +44,15 @@ export function CustomSelect({
   );
 
   const selected = normalized.find((o) => o.value === value);
-  const showSearch = searchable ?? normalized.length > 7;
 
-  const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    if (!q) return normalized;
-    return normalized.filter((o) => o.label.toLowerCase().includes(q));
-  }, [normalized, search]);
-
-  // Close desktop popover on outside click or Escape
+  // Close dropdown popover on outside click/tap or Escape (mobile & desktop)
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setOpen(false);
     };
-    const onClickOutside = (e: MouseEvent) => {
+    const onClickOutside = (e: MouseEvent | TouchEvent) => {
       if (
-        window.innerWidth >= 768 &&
         containerRef.current &&
         !containerRef.current.contains(e.target as Node)
       ) {
@@ -71,15 +61,12 @@ export function CustomSelect({
     };
     document.addEventListener('keydown', onKey);
     document.addEventListener('mousedown', onClickOutside);
+    document.addEventListener('touchstart', onClickOutside);
     return () => {
       document.removeEventListener('keydown', onKey);
       document.removeEventListener('mousedown', onClickOutside);
+      document.removeEventListener('touchstart', onClickOutside);
     };
-  }, [open]);
-
-  // Reset search when closed
-  useEffect(() => {
-    if (!open) setSearch('');
   }, [open]);
 
   const handleSelect = (val: string) => {
@@ -115,34 +102,19 @@ export function CustomSelect({
         />
       </button>
 
-      {/* Desktop Floating Website Popover */}
+      {/* Clean Dropdown List Popover (Mobile & Desktop — no bottom sheet, no search box) */}
       {open && (
         <div
           role="listbox"
-          className="hidden md:block absolute left-0 right-0 top-[calc(100%+4px)] z-[80] bg-white border border-[#E5E7EB] rounded-[8px] shadow-xl overflow-hidden animate-nl-expand"
+          className="absolute left-0 right-0 top-[calc(100%+4px)] z-[90] bg-white border border-[#DCE1EA] rounded-[8px] shadow-[0_12px_32px_rgba(27,42,74,0.18)] overflow-hidden animate-nl-expand"
         >
-          {showSearch && (
-            <div className="p-2 border-b border-[#E5E7EB] bg-[#F8F7F4]">
-              <div className="relative">
-                <Search className="w-3.5 h-3.5 text-[#4B5563] absolute left-2.5 top-1/2 -translate-y-1/2" />
-                <input
-                  type="text"
-                  autoFocus
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Search…"
-                  className="w-full rounded-[6px] border border-[#E5E7EB] bg-white pl-8 pr-2.5 py-2 text-[var(--text-control)] text-[#1F2937] min-h-[2.75rem] focus:border-[#1B2A4A] focus:outline-none"
-                />
-              </div>
-            </div>
-          )}
           <div className="max-h-60 overflow-y-auto overscroll-contain py-1">
-            {filtered.length === 0 ? (
+            {normalized.length === 0 ? (
               <div className="px-3 py-3 text-[var(--text-table)] text-[#4B5563] text-center">
-                No matching options
+                No options
               </div>
             ) : (
-              filtered.map((opt) => {
+              normalized.map((opt) => {
                 const isSelected = opt.value === value;
                 return (
                   <button
@@ -151,10 +123,10 @@ export function CustomSelect({
                     role="option"
                     aria-selected={isSelected}
                     onClick={() => handleSelect(opt.value)}
-                    className={`w-full px-3 py-2 min-h-[2.75rem] text-left text-[var(--text-table)] flex items-center justify-between gap-2 transition ${
+                    className={`w-full px-3 py-2 min-h-[2.5rem] text-left text-[var(--text-table)] flex items-center justify-between gap-2 transition ${
                       isSelected
-                        ? 'bg-[#1B2A4A] text-[#C9A24B] font-semibold'
-                        : 'text-[#1F2937] hover:bg-[#F3F5FA]'
+                        ? 'bg-[#1B2A4A] text-white font-semibold'
+                        : 'text-[#1F2937] hover:bg-[#F3F5FA] active:bg-[#E8ECF4]'
                     }`}
                   >
                     <span className="truncate">{opt.label}</span>
@@ -166,92 +138,6 @@ export function CustomSelect({
           </div>
         </div>
       )}
-
-      {/* Mobile In-App Website Bottom Sheet rendered in portal on document.body (never trapped inside modals!) */}
-      {open &&
-        typeof document !== 'undefined' &&
-        createPortal(
-          <div
-            className="md:hidden fixed inset-0 z-[90] flex items-end bg-black/55 backdrop-blur-[1px] animate-nl-backdrop"
-            onClick={() => setOpen(false)}
-          >
-            <div
-              role="listbox"
-              className="w-full bg-white rounded-t-2xl shadow-2xl max-h-[75dvh] flex flex-col animate-nl-sheet pb-safe"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div className="bg-[#1B2A4A] text-white rounded-t-2xl shrink-0">
-                <div className="flex justify-center pt-2">
-                  <span className="w-10 h-1 rounded-full bg-white/35" />
-                </div>
-                <div className="flex items-center justify-between px-4 py-2.5">
-                  <span className="nl-modal-title truncate">
-                    {label || ariaLabel || placeholder}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setOpen(false)}
-                    className="min-w-[2.75rem] min-h-[2.75rem] flex items-center justify-center rounded-[8px] hover:bg-[#24375E] text-white/90"
-                    aria-label="Close options"
-                  >
-                    <X className="w-5 h-5" />
-                  </button>
-                </div>
-              </div>
-
-              {showSearch && (
-                <div className="p-3 border-b border-[#E5E7EB] bg-[#F8F7F4] shrink-0">
-                  <div className="relative">
-                    <Search className="w-4 h-4 text-[#4B5563] absolute left-3 top-1/2 -translate-y-1/2" />
-                    <input
-                      type="text"
-                      value={search}
-                      onChange={(e) => setSearch(e.target.value)}
-                      placeholder="Type to search…"
-                      className="nl-input pl-9 bg-white"
-                    />
-                  </div>
-                </div>
-              )}
-
-              <div className="overflow-y-auto overscroll-contain min-h-0 flex-1 divide-y divide-[#E5E7EB]">
-                {filtered.length === 0 ? (
-                  <div className="px-4 py-8 text-center text-[var(--text-table)] text-[#4B5563]">
-                    No matching options
-                  </div>
-                ) : (
-                  filtered.map((opt) => {
-                    const isSelected = opt.value === value;
-                    return (
-                      <button
-                        key={opt.value || '__empty__'}
-                        type="button"
-                        role="option"
-                        aria-selected={isSelected}
-                        onClick={() => handleSelect(opt.value)}
-                        className={`w-full px-4 min-h-[48px] py-2.5 text-left text-[var(--text-body)] flex items-center justify-between gap-3 transition ${
-                          isSelected
-                            ? 'bg-[#1B2A4A]/5 text-[#1B2A4A] font-semibold'
-                            : 'text-[#1F2937] active:bg-[#F3F5FA]'
-                        }`}
-                      >
-                        <span className="truncate">{opt.label}</span>
-                        {isSelected ? (
-                          <span className="w-6 h-6 rounded-full bg-[#1B2A4A] text-[#C9A24B] flex items-center justify-center shrink-0">
-                            <Check className="w-3.5 h-3.5" strokeWidth={2.8} />
-                          </span>
-                        ) : (
-                          <span className="w-6 h-6 rounded-full border border-[#E5E7EB] shrink-0" />
-                        )}
-                      </button>
-                    );
-                  })
-                )}
-              </div>
-            </div>
-          </div>,
-          document.body
-        )}
     </div>
   );
 }

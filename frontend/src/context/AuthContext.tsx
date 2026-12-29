@@ -34,8 +34,16 @@ interface AuthContextValue {
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [user, setUser] = useState<UserProfile | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [user, setUser] = useState<UserProfile | null>(() => {
+    if (typeof window === 'undefined' || !getToken()) return null;
+    return getCachedData<{ user: UserProfile }>('/auth/me')?.user ?? null;
+  });
+  const [loading, setLoading] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return true;
+    const token = getToken();
+    if (!token) return false;
+    return !getCachedData<{ user: UserProfile }>('/auth/me')?.user;
+  });
 
   const refreshUser = useCallback(async () => {
     const token = getToken();

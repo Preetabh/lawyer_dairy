@@ -24,8 +24,8 @@ export const API_URL = resolveApiUrl();
 
 // Dual-layer persistent cache (In-Memory + localStorage) — prevents repeated fetches & loading flashes
 const CACHE_PREFIX = 'cr_cache_v1::';
-const FRESH_TTL_MS = 5 * 60 * 1000; // 5 minutes: serve directly with ZERO network call
-const MAX_STALE_MS = 60 * 60 * 1000; // 60 minutes: serve instantly while silently refreshing in background
+const FRESH_TTL_MS = 1000; // 1 second: dedupe instant double-mounts; always revalidate in background
+const MAX_STALE_MS = 60 * 60 * 1000; // 60 minutes: serve instantly while silently refreshing latest data
 
 interface CacheEntry {
   data: any;

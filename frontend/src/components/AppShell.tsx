@@ -25,7 +25,6 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useLanguage } from '@/context/LanguageContext';
-import { BrandLoader } from './BrandLoader';
 
 interface QuickTile {
   href?: string;
@@ -51,14 +50,14 @@ const MOBILE_TABS = [
   { href: '/fees', labelEn: 'Fees', labelHi: 'फीस', icon: IndianRupee }
 ];
 
-// Compact 2×3 grid inside the top-right three-dot menu (Missed inside Day Board; Disposed has its own section!)
+// Compact 2×3 grid inside the top-right three-dot menu
 const MENU_TILES: QuickTile[] = [
-  { href: '/disposed', labelEn: 'Disposed', labelHi: 'निस्तारित केस', icon: CheckCircle2, tone: 'green' },
   { href: '/clients', labelEn: 'Clients', labelHi: 'मुवक्किल', icon: Users, tone: 'green' },
-  { href: '/handbook', labelEn: 'Handbook', labelHi: 'हैंडबुक', icon: BookOpen, tone: 'gold' },
-  { href: '/import', labelEn: 'Import Data', labelHi: 'डेटा इम्पोर्ट', icon: FileSpreadsheet, tone: 'gold' },
   { href: '/fees', labelEn: 'Fee Ledger', labelHi: 'फीस बहीखाता', icon: IndianRupee, tone: 'green' },
-  { action: 'print', labelEn: 'Print List', labelHi: 'प्रिंट लिस्ट', icon: Printer, tone: 'navy' }
+  { href: '/disposed', labelEn: 'Disposed', labelHi: 'निस्तारित केस', icon: CheckCircle2, tone: 'green' },
+  { action: 'print', labelEn: 'Print List', labelHi: 'प्रिंट लिस्ट', icon: Printer, tone: 'navy' },
+  { href: '/import', labelEn: 'Import Data', labelHi: 'डेटा इम्पोर्ट', icon: FileSpreadsheet, tone: 'gold' },
+  { href: '/handbook', labelEn: 'Handbook', labelHi: 'हैंडबुक', icon: BookOpen, tone: 'gold' }
 ];
 
 export function AppShell({
@@ -121,11 +120,7 @@ export function AppShell({
     };
   }, [menuOpen]);
 
-  if (loading || !user) {
-    return <BrandLoader label="Opening CourtRegister…" />;
-  }
-
-  const initials = (user.name || 'A')
+  const initials = (user?.name || 'A')
     .replace(/^Adv\.?\s*/i, '')
     .split(/\s+/)
     .slice(0, 2)
@@ -154,6 +149,23 @@ export function AppShell({
 
   return (
     <div data-lang={lang} className="min-h-screen flex flex-col bg-transparent text-[#1F2937] overflow-x-clip">
+      {/* YouTube-style thin top progress bar while auth/session verifies (never hides top bar/nav) */}
+      {(loading || !user) && (
+        <div
+          className="no-print fixed top-0 inset-x-0 z-[100] h-[3px] bg-transparent overflow-hidden pointer-events-none"
+          role="progressbar"
+          aria-label="Loading"
+        >
+          <div
+            className="h-full w-1/2 animate-nl-indeterminate"
+            style={{
+              background: 'linear-gradient(90deg, #1B2A4A 0%, #C9A24B 65%, #D97706 100%)',
+              boxShadow: '0 0 8px rgba(201, 162, 75, 0.7)'
+            }}
+          />
+        </div>
+      )}
+
       {/* Ultra-Minimal Top Bar — Date (or Page Controls via topBarContent) & Three-Dot Menu */}
       <header className="no-print sticky top-0 z-50 min-h-[3.5rem] bg-[#1B2A4A] text-white border-b border-[#111B30] shadow-sm">
         <div className="max-w-7xl mx-auto px-3 sm:px-4 h-full flex items-center justify-between gap-2 py-1.5">
@@ -202,7 +214,7 @@ export function AppShell({
                       onClick={() => setMenuOpen(false)}
                       className="flex items-center gap-3 rounded-[18px] bg-gradient-to-r from-[#1B2A4A] to-[#273E6E] text-white p-3 shadow-sm hover:opacity-95 transition"
                     >
-                      {user.avatarUrl ? (
+                      {user?.avatarUrl ? (
                         <img
                           src={user.avatarUrl}
                           alt={user.name}
@@ -215,10 +227,10 @@ export function AppShell({
                       )}
                       <div className="min-w-0 flex-1">
                         <div className="text-[var(--text-table)] font-semibold text-white truncate">
-                          {user.name}
+                          {user?.name || (isHi ? 'अधिवक्ता' : 'Advocate')}
                         </div>
                         <div className="text-[var(--text-small)] text-[#C9A24B] truncate tabular-nums">
-                          {user.barCouncilNo || user.email}
+                          {user?.barCouncilNo || user?.email || 'CourtRegister'}
                         </div>
                       </div>
                       <ChevronRight className="w-4 h-4 text-white/75 shrink-0" />
@@ -350,7 +362,15 @@ export function AppShell({
         key={pathname}
         className="flex-1 w-full max-w-7xl mx-auto px-3 py-3 sm:p-5 pb-32 lg:pb-8 print-full animate-nl-page-enter"
       >
-        {children}
+        {!user && loading ? (
+          <div className="space-y-3 py-2" aria-busy="true">
+            <div className="h-8 w-48 rounded-[8px] bg-[#E5E8EF]/80 animate-pulse" />
+            <div className="h-24 w-full rounded-[12px] bg-[#E5E8EF]/65 animate-pulse" />
+            <div className="h-24 w-full rounded-[12px] bg-[#E5E8EF]/55 animate-pulse" />
+          </div>
+        ) : (
+          children
+        )}
       </main>
 
       {/* Clean 4-Tab Floating Glass Pill Bottom Dock + Detached Gold '+' Button (No '...' icon!) */}

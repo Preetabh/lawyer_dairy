@@ -1,4 +1,5 @@
 import React from 'react';
+import { isInternalHref, navigate } from '@/lib/navigation';
 
 export interface LinkProps extends React.AnchorHTMLAttributes<HTMLAnchorElement> {
   href: string;
@@ -8,23 +9,26 @@ export interface LinkProps extends React.AnchorHTMLAttributes<HTMLAnchorElement>
 }
 
 const Link = React.forwardRef<HTMLAnchorElement, LinkProps>(
-  ({ href, prefetch: _prefetch, replace, scroll: _scroll, onClick, ...rest }, ref) => {
+  ({ href, prefetch: _prefetch, replace, scroll, onClick, ...rest }, ref) => {
     const handleClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
       if (onClick) onClick(e);
       if (
         e.defaultPrevented ||
-        !replace ||
         e.button !== 0 ||
         e.metaKey ||
         e.altKey ||
         e.ctrlKey ||
         e.shiftKey ||
-        rest.target === '_blank'
+        rest.target === '_blank' ||
+        rest.download !== undefined
       ) {
         return;
       }
-      e.preventDefault();
-      window.location.replace(href);
+
+      if (isInternalHref(href)) {
+        e.preventDefault();
+        navigate(href, { replace, scroll });
+      }
     };
 
     return <a ref={ref} href={href} onClick={handleClick} {...rest} />;
@@ -34,4 +38,3 @@ const Link = React.forwardRef<HTMLAnchorElement, LinkProps>(
 Link.displayName = 'Link';
 
 export default Link;
-

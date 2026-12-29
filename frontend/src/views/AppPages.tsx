@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { AppMount } from '@/components/AppMount';
+import { usePathname } from '@/lib/navigation';
 import LoginView from './LoginView';
 import RegisterView from './RegisterView';
 import ForgotPasswordView from './ForgotPasswordView';
@@ -18,139 +19,111 @@ import ImportView from './ImportView';
 import ProfileView from './ProfileView';
 import SettingsView from './SettingsView';
 
-export function LoginPage() {
+const ROUTE_TITLES: Record<string, string> = {
+  '/': 'CourtRegister — Advocate Diary & Handbook',
+  '/login': 'Sign In — CourtRegister',
+  '/register': 'Create Account — CourtRegister',
+  '/forgot-password': 'Forgot Password — CourtRegister',
+  '/dashboard': 'Day Board — CourtRegister',
+  '/missed': 'Missed Dates — CourtRegister',
+  '/calendar': 'Calendar & Tasks — CourtRegister',
+  '/cases': 'Case Register — CourtRegister',
+  '/cases/new': 'Add Case — CourtRegister',
+  '/clients': 'Clients — CourtRegister',
+  '/disposed': 'Disposed Cases — CourtRegister',
+  '/fees': 'Fee Ledger — CourtRegister',
+  '/handbook': 'Handbook — CourtRegister',
+  '/hearings/new': 'Log Hearing — CourtRegister',
+  '/import': 'Import Old Data — CourtRegister',
+  '/profile': 'My Profile — CourtRegister',
+  '/settings': 'Chamber & Backup — CourtRegister'
+};
+
+function normalizePath(pathname: string): string {
+  if (!pathname || pathname === '/') return '/';
+  return pathname.length > 1 && pathname.endsWith('/')
+    ? pathname.slice(0, -1)
+    : pathname;
+}
+
+function ActiveRouteView() {
+  const rawPathname = usePathname();
+  const pathname = normalizePath(rawPathname);
+
+  useEffect(() => {
+    const title =
+      ROUTE_TITLES[pathname] ||
+      (pathname.startsWith('/cases/')
+        ? 'Case Details — CourtRegister'
+        : 'CourtRegister — Advocate Diary & Handbook');
+    document.title = title;
+  }, [pathname]);
+
+  switch (pathname) {
+    case '/':
+    case '/register':
+      return <RegisterView />;
+    case '/login':
+      return <LoginView />;
+    case '/forgot-password':
+      return <ForgotPasswordView />;
+    case '/dashboard':
+      return <DashboardView />;
+    case '/missed':
+      return <MissedView />;
+    case '/calendar':
+      return <CalendarView />;
+    case '/cases':
+      return <CasesView />;
+    case '/cases/new':
+      return <CaseNewView />;
+    case '/clients':
+      return <ClientsView />;
+    case '/disposed':
+      return <DisposedView />;
+    case '/fees':
+      return <FeesView />;
+    case '/handbook':
+      return <HandbookView />;
+    case '/hearings/new':
+      return <HearingNewView />;
+    case '/import':
+      return <ImportView />;
+    case '/profile':
+      return <ProfileView />;
+    case '/settings':
+      return <SettingsView />;
+    default:
+      if (/^\/cases\/[^/?#]+$/.test(pathname)) {
+        return <CaseDetailView key={pathname} />;
+      }
+      return <DashboardView />;
+  }
+}
+
+export function SpaApp() {
   return (
     <AppMount>
-      <LoginView />
+      <ActiveRouteView />
     </AppMount>
   );
 }
 
-export function RegisterPage() {
-  return (
-    <AppMount>
-      <RegisterView />
-    </AppMount>
-  );
-}
-
-export function ForgotPasswordPage() {
-  return (
-    <AppMount>
-      <ForgotPasswordView />
-    </AppMount>
-  );
-}
-
-export function DashboardPage() {
-  return (
-    <AppMount>
-      <DashboardView />
-    </AppMount>
-  );
-}
-
-export function MissedPage() {
-  return (
-    <AppMount>
-      <MissedView />
-    </AppMount>
-  );
-}
-
-export function CalendarPage() {
-  return (
-    <AppMount>
-      <CalendarView />
-    </AppMount>
-  );
-}
-
-export function CasesPage() {
-  return (
-    <AppMount>
-      <CasesView />
-    </AppMount>
-  );
-}
-
-export function CaseNewPage() {
-  return (
-    <AppMount>
-      <CaseNewView />
-    </AppMount>
-  );
-}
-
-export function CaseDetailPage() {
-  return (
-    <AppMount>
-      <CaseDetailView />
-    </AppMount>
-  );
-}
-
-export function ClientsPage() {
-  return (
-    <AppMount>
-      <ClientsView />
-    </AppMount>
-  );
-}
-
-export function DisposedPage() {
-  return (
-    <AppMount>
-      <DisposedView />
-    </AppMount>
-  );
-}
-
-export function FeesPage() {
-  return (
-    <AppMount>
-      <FeesView />
-    </AppMount>
-  );
-}
-
-export function HandbookPage() {
-  return (
-    <AppMount>
-      <HandbookView />
-    </AppMount>
-  );
-}
-
-export function HearingNewPage() {
-  return (
-    <AppMount>
-      <HearingNewView />
-    </AppMount>
-  );
-}
-
-export function ImportPage() {
-  return (
-    <AppMount>
-      <ImportView />
-    </AppMount>
-  );
-}
-
-export function ProfilePage() {
-  return (
-    <AppMount>
-      <ProfileView />
-    </AppMount>
-  );
-}
-
-export function SettingsPage() {
-  return (
-    <AppMount>
-      <SettingsView />
-    </AppMount>
-  );
-}
-
+// Keep route-specific exports so all .astro routes mount the same persistent SPA shell
+export const LoginPage = SpaApp;
+export const RegisterPage = SpaApp;
+export const ForgotPasswordPage = SpaApp;
+export const DashboardPage = SpaApp;
+export const MissedPage = SpaApp;
+export const CalendarPage = SpaApp;
+export const CasesPage = SpaApp;
+export const CaseNewPage = SpaApp;
+export const CaseDetailPage = SpaApp;
+export const ClientsPage = SpaApp;
+export const DisposedPage = SpaApp;
+export const FeesPage = SpaApp;
+export const HandbookPage = SpaApp;
+export const HearingNewPage = SpaApp;
+export const ImportPage = SpaApp;
+export const ProfilePage = SpaApp;
+export const SettingsPage = SpaApp;

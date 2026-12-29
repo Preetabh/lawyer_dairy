@@ -609,63 +609,89 @@ function CasesContent() {
 
   return (
     <AppShell topBarContent={casesTopBar}>
-      {/* Collapsible Filter Drawer (Mobile & Desktop — toggled from top bar) */}
+      {/* Filter Popup Modal (Mobile & Desktop — toggled from top bar) */}
       {filterOpen && (
-        <div className="nl-card p-3.5 mb-2.5 space-y-3 animate-nl-expand">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            <div>
-              <label className="nl-label">Court</label>
-              <CustomSelect
-                label="Filter by Court"
-                value={courtFilter}
-                onChange={setCourtFilter}
-                options={[{ value: '', label: 'All Courts' }, ...courtOptions]}
-              />
-            </div>
-            <div>
-              <label className="nl-label">Status</label>
-              <CustomSelect
-                label="Filter by Status"
-                value={statusFilter}
-                onChange={setStatusFilter}
-                options={[
-                  { value: '', label: 'All Running' },
-                  'Active',
-                  'Adjourned',
-                  'Stay'
-                ]}
-              />
-            </div>
-          </div>
-          <div className="flex items-center justify-between gap-2 pt-0.5">
-            <button
-              type="button"
-              onClick={() => {
-                setCourtFilter('');
-                setStatusFilter('');
-                setQuery('');
-              }}
-              className="min-h-[44px] px-2 text-[var(--text-small)] font-semibold text-[#B91C1C] hover:underline"
-            >
-              Clear All
-            </button>
-            <div className="flex items-center gap-2">
-              {cases.length > 0 && (
-                <button
-                  type="button"
-                  onClick={handleExportCsv}
-                  className="md:hidden nl-btn-outline px-3"
-                >
-                  <Download className="w-4 h-4 text-[#1B2A4A]" /> CSV
-                </button>
-              )}
+        <div
+          className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/40 backdrop-blur-[2px]"
+          onClick={() => setFilterOpen(false)}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Filter Cases"
+        >
+          <div
+            className="w-full max-w-[26rem] rounded-[20px] bg-white border border-[#DCE1EA] shadow-[0_20px_56px_rgba(27,42,74,0.28)] p-4 space-y-3.5 animate-nl-expand"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#E5E8EF]">
+              <h2 className="text-[var(--text-heading)] font-semibold text-[#1B2A4A]">
+                {lang === 'hi' ? 'केस फ़िल्टर करें' : 'Filter Cases'}
+              </h2>
               <button
                 type="button"
                 onClick={() => setFilterOpen(false)}
-                className="nl-btn-primary px-5"
+                aria-label="Close filter popup"
+                className="w-9 h-9 rounded-full flex items-center justify-center text-[#4B5563] hover:bg-[#F3F5FA] hover:text-[#1B2A4A] transition"
               >
-                Done
+                <X className="w-4 h-4" />
               </button>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3">
+              <div>
+                <label className="nl-label">Court</label>
+                <CustomSelect
+                  label="Filter by Court"
+                  value={courtFilter}
+                  onChange={setCourtFilter}
+                  options={[{ value: '', label: 'All Courts' }, ...courtOptions]}
+                />
+              </div>
+              <div>
+                <label className="nl-label">Status</label>
+                <CustomSelect
+                  label="Filter by Status"
+                  value={statusFilter}
+                  onChange={setStatusFilter}
+                  options={[
+                    { value: '', label: 'All Running' },
+                    'Active',
+                    'Adjourned',
+                    'Stay'
+                  ]}
+                />
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#E5E8EF]">
+              <button
+                type="button"
+                onClick={() => {
+                  setCourtFilter('');
+                  setStatusFilter('');
+                  setQuery('');
+                }}
+                className="min-h-[44px] px-2 text-[var(--text-small)] font-semibold text-[#B91C1C] hover:underline"
+              >
+                Clear All
+              </button>
+              <div className="flex items-center gap-2">
+                {cases.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={handleExportCsv}
+                    className="md:hidden nl-btn-outline px-3"
+                  >
+                    <Download className="w-4 h-4 text-[#1B2A4A]" /> CSV
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setFilterOpen(false)}
+                  className="nl-btn-primary px-5"
+                >
+                  Done
+                </button>
+              </div>
             </div>
           </div>
         </div>

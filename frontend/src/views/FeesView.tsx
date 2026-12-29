@@ -289,30 +289,30 @@ export default function FeesPage() {
           </button>
         </div>
 
-        {/* Summary Strip (swipeable on small phones) */}
-        <div className="flex sm:grid sm:grid-cols-3 gap-2.5 mb-4 overflow-x-auto no-scrollbar pb-0.5">
-          <div className="shrink-0 min-w-[150px] sm:min-w-0 bg-[#F3F5FA] border border-[#1B2A4A]/20 border-t-[3px] border-t-[#1B2A4A] rounded-[8px] p-3.5 shadow-sm">
-            <div className="text-[var(--text-small)] font-semibold text-[#1B2A4A]">Total Agreed</div>
-            <div className="text-[var(--text-title)] font-semibold text-[#1B2A4A] tabular-nums mt-0.5">
+        {/* Summary Strip — compact 3-column grid (no clipping on mobile) */}
+        <div className="grid grid-cols-3 gap-2 sm:gap-2.5 mb-2.5 sm:mb-3.5">
+          <div className="min-w-0 bg-[#F3F5FA] border border-[#1B2A4A]/20 border-t-[3px] border-t-[#1B2A4A] rounded-[10px] p-2.5 sm:p-3.5 shadow-sm">
+            <div className="text-[11px] sm:text-[var(--text-small)] font-semibold text-[#1B2A4A] truncate">Total Agreed</div>
+            <div className="text-[15px] sm:text-[var(--text-title)] font-semibold text-[#1B2A4A] tabular-nums mt-0.5 truncate">
               {formatINR(summary.totalAgreed)}
             </div>
           </div>
-          <div className="shrink-0 min-w-[150px] sm:min-w-0 bg-[#15803D]/[0.06] border border-[#15803D]/25 border-t-[3px] border-t-[#15803D] rounded-[8px] p-3.5 shadow-sm">
-            <div className="text-[var(--text-small)] font-semibold text-[#15803D]">Collected</div>
-            <div className="text-[var(--text-title)] font-semibold text-[#15803D] tabular-nums mt-0.5">
+          <div className="min-w-0 bg-[#15803D]/[0.06] border border-[#15803D]/25 border-t-[3px] border-t-[#15803D] rounded-[10px] p-2.5 sm:p-3.5 shadow-sm">
+            <div className="text-[11px] sm:text-[var(--text-small)] font-semibold text-[#15803D] truncate">Collected</div>
+            <div className="text-[15px] sm:text-[var(--text-title)] font-semibold text-[#15803D] tabular-nums mt-0.5 truncate">
               {formatINR(summary.totalCollected)}
             </div>
           </div>
-          <div className="shrink-0 min-w-[150px] sm:min-w-0 bg-[#B91C1C]/[0.06] border border-[#B91C1C]/25 border-t-[3px] border-t-[#B91C1C] rounded-[8px] p-3.5 shadow-sm">
-            <div className="text-[var(--text-small)] font-semibold text-[#B91C1C]">Pending Balance</div>
-            <div className="text-[var(--text-title)] font-semibold text-[#B91C1C] tabular-nums mt-0.5">
+          <div className="min-w-0 bg-[#B91C1C]/[0.06] border border-[#B91C1C]/25 border-t-[3px] border-t-[#B91C1C] rounded-[10px] p-2.5 sm:p-3.5 shadow-sm">
+            <div className="text-[11px] sm:text-[var(--text-small)] font-semibold text-[#B91C1C] truncate">Pending</div>
+            <div className="text-[15px] sm:text-[var(--text-title)] font-semibold text-[#B91C1C] tabular-nums mt-0.5 truncate">
               {formatINR(summary.pending)}
             </div>
           </div>
         </div>
 
         {/* Mobile: Single-Row Summary + Expandable Search Icon + Filter Icon */}
-        <div className="sm:hidden mb-2.5 space-y-2">
+        <div className="sm:hidden mb-2 space-y-2">
           <div className="flex items-center justify-between gap-2 min-h-[40px]">
             {searchOpen ? (
               <div className="flex-1 flex items-center gap-1.5 bg-white border border-[#1B2A4A] rounded-[8px] px-2.5 shadow-sm ring-2 ring-[#1B2A4A]/10">
@@ -398,73 +398,100 @@ export default function FeesPage() {
           </div>
 
           {filterOpen && (
-            <div className="nl-card p-3 space-y-2.5 animate-nl-expand">
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="nl-label">Payment Mode</label>
-                  <CustomSelect
-                    label="Payment Mode"
-                    value={modeFilter}
-                    onChange={setModeFilter}
-                    options={[
-                      { value: '', label: 'All Modes' },
-                      'UPI',
-                      'Bank Transfer',
-                      'Cash',
-                      'Cheque',
-                      'Online'
-                    ]}
-                  />
+            <div
+              className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/40 backdrop-blur-[2px]"
+              onClick={() => setFilterOpen(false)}
+              role="dialog"
+              aria-modal="true"
+              aria-label="Filter Fees"
+            >
+              <div
+                className="w-full max-w-[26rem] rounded-[20px] bg-white border border-[#DCE1EA] shadow-[0_20px_56px_rgba(27,42,74,0.28)] p-3.5 space-y-3 animate-nl-expand"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#E5E8EF]">
+                  <h2 className="text-[var(--text-heading)] font-semibold text-[#1B2A4A]">
+                    Filter Fees
+                  </h2>
+                  <button
+                    type="button"
+                    onClick={() => setFilterOpen(false)}
+                    aria-label="Close filter popup"
+                    className="w-8 h-8 rounded-full flex items-center justify-center text-[#4B5563] hover:bg-[#F3F5FA] hover:text-[#1B2A4A] transition"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
                 </div>
-                <div>
-                  <label className="nl-label">Fee Status</label>
-                  <CustomSelect
-                    label="Fee Status"
-                    value={feeStatusFilter}
-                    onChange={(v) => setFeeStatusFilter(v as 'all' | 'due' | 'settled')}
-                    options={[
-                      { value: 'all', label: 'All Cases' },
-                      { value: 'due', label: 'Pending Due' },
-                      { value: 'settled', label: 'Settled' }
-                    ]}
-                  />
+
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="nl-label">Payment Mode</label>
+                    <CustomSelect
+                      label="Payment Mode"
+                      value={modeFilter}
+                      onChange={setModeFilter}
+                      options={[
+                        { value: '', label: 'All Modes' },
+                        'UPI',
+                        'Bank Transfer',
+                        'Cash',
+                        'Cheque',
+                        'Online'
+                      ]}
+                    />
+                  </div>
+                  <div>
+                    <label className="nl-label">Fee Status</label>
+                    <CustomSelect
+                      label="Fee Status"
+                      value={feeStatusFilter}
+                      onChange={(v) => setFeeStatusFilter(v as 'all' | 'due' | 'settled')}
+                      options={[
+                        { value: 'all', label: 'All Cases' },
+                        { value: 'due', label: 'Pending Due' },
+                        { value: 'settled', label: 'Settled' }
+                      ]}
+                    />
+                  </div>
                 </div>
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="nl-label">From Date</label>
-                  <input
-                    type="date"
-                    value={fromDate}
-                    onChange={(e) => setFromDate(e.target.value)}
-                    className="nl-input tabular-nums"
-                  />
+
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="nl-label">From Date</label>
+                    <input
+                      type="date"
+                      value={fromDate}
+                      onChange={(e) => setFromDate(e.target.value)}
+                      className="nl-input tabular-nums"
+                    />
+                  </div>
+                  <div>
+                    <label className="nl-label">To Date</label>
+                    <input
+                      type="date"
+                      value={toDate}
+                      onChange={(e) => setToDate(e.target.value)}
+                      className="nl-input tabular-nums"
+                    />
+                  </div>
                 </div>
-                <div>
-                  <label className="nl-label">To Date</label>
-                  <input
-                    type="date"
-                    value={toDate}
-                    onChange={(e) => setToDate(e.target.value)}
-                    className="nl-input tabular-nums"
-                  />
+
+                <div className="flex items-center justify-between pt-2 border-t border-[#E5E8EF]">
+                  <button
+                    type="button"
+                    onClick={clearAllFilters}
+                    className="min-h-[40px] px-2 text-[var(--text-small)] font-semibold text-[#B91C1C] hover:underline"
+                  >
+                    Clear All
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setFilterOpen(false)}
+                    className="nl-btn-primary text-white py-2 px-5 text-[var(--text-table)] min-h-[40px]"
+                  >
+                    Done
+                  </button>
                 </div>
-              </div>
-              <div className="flex items-center justify-between pt-1">
-                <button
-                  type="button"
-                  onClick={clearAllFilters}
-                  className="text-[var(--text-small)] font-semibold text-[#B91C1C] hover:underline"
-                >
-                  Clear All
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setFilterOpen(false)}
-                  className="nl-btn-primary py-1.5 px-4 text-[var(--text-table)] min-h-[36px]"
-                >
-                  Done
-                </button>
               </div>
             </div>
           )}
