@@ -406,7 +406,7 @@ export default function SettingsPage() {
               <div className="flex items-center justify-between gap-2">
                 <h2 className="text-[var(--text-body)] font-semibold text-[#1B2A4A] flex items-center gap-2">
                   <Fingerprint className="w-4 h-4 text-[#1B2A4A]" />
-                  {isHi ? 'Fingerprint / Passkey लॉगिन' : 'Fingerprint / Passkey Login'}
+                  {isHi ? 'फिंगर लॉगिन' : 'Finger Login'}
                 </h2>
                 {passkeys.length > 0 && (
                   <span className="rounded-full bg-[#15803D]/10 text-[#15803D] px-2 py-0.5 text-[11px] font-semibold">
@@ -414,11 +414,6 @@ export default function SettingsPage() {
                   </span>
                 )}
               </div>
-              <p className="text-[var(--text-small)] text-[#4B5563]">
-                {isHi
-                  ? 'बिना पासवर्ड डाले Fingerprint / Face ID / Windows Hello से तुरंत लॉगिन करें।'
-                  : 'Sign in instantly using Fingerprint, Face ID, or Windows Hello without typing your password.'}
-              </p>
 
               {passkeys.length > 0 && (
                 <div className="divide-y divide-[#F1F3F7] rounded-[10px] border border-[#E5E8EF]">
@@ -456,7 +451,7 @@ export default function SettingsPage() {
                 ) : (
                   <Fingerprint className="w-4 h-4 text-[#C9A24B]" />
                 )}
-                {isHi ? 'इस डिवाइस पर Fingerprint चालू करें' : 'Enable Passkey on This Device'}
+                {isHi ? 'फिंगर लॉगिन चालू करें' : 'Enable Finger Login'}
               </button>
             </div>
 
