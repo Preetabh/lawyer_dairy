@@ -10,8 +10,8 @@ interface Props {
 
 const SITE_URL = 'https://courtregister.digenttech.in';
 const {
-  title = 'CourtRegister — Smart Digital Advocate Diary & Handbook',
-  description = 'Daily cause list, case register, hearing history, missed dates, Excel/CSV import, fee ledger, documents, and IPC to BNS handbook for Indian advocates.',
+  title = 'CourtRegister by DigentTech — Smart Digital Advocate Diary',
+  description = 'CourtRegister by DigentTech — Daily cause list, case register, hearing history, missed dates, fee ledger, documents, and IPC to BNS handbook for Indian advocates.',
   image = '/og-image.png',
   noindex = false
 } = Astro.props;
@@ -23,13 +23,18 @@ const jsonLd = JSON.stringify({
   '@context': 'https://schema.org',
   '@type': 'WebApplication',
   name: 'CourtRegister',
-  alternateName: 'CourtRegister — Advocate Diary & Handbook',
+  alternateName: 'CourtRegister by DigentTech',
   url: SITE_URL,
   description,
   applicationCategory: 'BusinessApplication',
   operatingSystem: 'All',
   inLanguage: ['en-IN', 'hi-IN'],
   image: ogImageUrl,
+  publisher: {
+    '@type': 'Organization',
+    name: 'DigentTech',
+    url: 'https://digenttech.in'
+  },
   offers: {
     '@type': 'Offer',
     price: '0',
@@ -53,8 +58,8 @@ const jsonLd = JSON.stringify({
       name="keywords"
       content="CourtRegister, advocate diary, lawyer diary app, digital cause list, case register, hearing dates, fee ledger, IPC to BNS handbook, Indian advocates, chamber management"
     />
-    <meta name="author" content="CourtRegister" />
-    <meta name="application-name" content="CourtRegister" />
+    <meta name="author" content="DigentTech" />
+    <meta name="application-name" content="CourtRegister by DigentTech" />
     <meta
       name="robots"
       content={noindex ? 'noindex, nofollow' : 'index, follow, max-image-preview:large'}
@@ -63,7 +68,7 @@ const jsonLd = JSON.stringify({
 
     <!-- Open Graph / WhatsApp / Facebook / LinkedIn / Telegram Link Preview -->
     <meta property="og:type" content="website" />
-    <meta property="og:site_name" content="CourtRegister" />
+    <meta property="og:site_name" content="CourtRegister by DigentTech" />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonicalUrl} />

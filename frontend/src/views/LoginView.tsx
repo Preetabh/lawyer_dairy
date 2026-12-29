@@ -262,6 +262,9 @@ export default function LoginPage() {
               {isHi ? 'साइन अप करें' : 'Sign up'}
             </Link>
           </p>
+          <p className="mt-2 text-center text-[12px] text-[#6B7280]">
+            CourtRegister <span className="font-semibold text-[#1B2A4A]">by DigentTech</span>
+          </p>
         </div>
       </main>
     </div>
