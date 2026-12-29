@@ -1,5 +1,3 @@
-'use client';
-
 import { useEffect, useState } from 'react';
 import { Download, Share, PlusSquare, X, Smartphone } from 'lucide-react';
 import { useLanguage } from '@/context/LanguageContext';

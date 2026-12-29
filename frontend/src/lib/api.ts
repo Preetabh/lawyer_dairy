@@ -1,5 +1,7 @@
 const CONFIGURED_API_URL =
-  process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5001/api';
+  import.meta.env.PUBLIC_API_URL ||
+  import.meta.env.NEXT_PUBLIC_API_URL ||
+  'http://localhost:5001/api';
 
 function resolveApiUrl(): string {
   if (typeof window !== 'undefined') {

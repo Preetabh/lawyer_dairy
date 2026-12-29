@@ -1,0 +1,8 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { LoginPage } from '@/views/AppPages';
+---
+
+<BaseLayout title="Sign In — CourtRegister">
+  <LoginPage client:only="react" />
+</BaseLayout>

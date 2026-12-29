@@ -1,0 +1,8 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { ProfilePage } from '@/views/AppPages';
+---
+
+<BaseLayout title="My Profile — CourtRegister">
+  <ProfilePage client:only="react" />
+</BaseLayout>

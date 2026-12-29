@@ -1,0 +1,8 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { RegisterPage } from '@/views/AppPages';
+---
+
+<BaseLayout title="Create Account — CourtRegister">
+  <RegisterPage client:only="react" />
+</BaseLayout>

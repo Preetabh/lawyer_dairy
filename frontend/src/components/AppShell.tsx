@@ -1,8 +1,6 @@
-'use client';
-
 import React, { useState, useEffect, useRef } from 'react';
-import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
+import Link from '@/lib/link';
+import { usePathname, useRouter } from '@/lib/navigation';
 import {
   Users,
   IndianRupee,

@@ -1,5 +1,3 @@
-'use client';
-
 import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
 import { apiFetch, clearToken, getCachedData, getToken, setToken } from '@/lib/api';
 

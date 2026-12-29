@@ -1,0 +1,21 @@
+import { defineConfig } from 'astro/config';
+import react from '@astrojs/react';
+import node from '@astrojs/node';
+
+export default defineConfig({
+  output: 'server',
+  adapter: node({
+    mode: 'standalone'
+  }),
+  server: {
+    port: 3000,
+    host: true
+  },
+  security: {
+    checkOrigin: false
+  },
+  integrations: [react()],
+  vite: {
+    envPrefix: ['PUBLIC_', 'NEXT_PUBLIC_']
+  }
+});

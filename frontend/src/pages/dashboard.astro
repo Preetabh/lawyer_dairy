@@ -1,0 +1,8 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { DashboardPage } from '@/views/AppPages';
+---
+
+<BaseLayout title="Day Board — CourtRegister">
+  <DashboardPage client:only="react" />
+</BaseLayout>

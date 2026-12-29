@@ -1,0 +1,8 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { MissedPage } from '@/views/AppPages';
+---
+
+<BaseLayout title="Missed Dates — CourtRegister">
+  <MissedPage client:only="react" />
+</BaseLayout>
