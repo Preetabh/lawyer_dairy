@@ -249,50 +249,6 @@ function DashboardContent() {
           >
             <Printer className="w-4 h-4" />
           </button>
-
-          {/* Desktop quick jump pills */}
-          <div className="hidden sm:flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                setViewTab('day');
-                setDateStr(todayIso);
-              }}
-              className={`px-3 py-1.5 rounded-[8px] text-[var(--text-small)] font-semibold border transition tabular-nums ${
-                viewTab === 'day' && dateStr === todayIso
-                  ? 'bg-[#1B2A4A] text-[#C9A24B] border-[#1B2A4A]'
-                  : 'bg-white text-[#D97706] border-[#D97706]/40 hover:bg-[#D97706]/5'
-              }`}
-            >
-              {t('today')} ({stats?.todaysHearings ?? 0})
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setViewTab('day');
-                setDateStr(tomorrowIso);
-              }}
-              className={`px-3 py-1.5 rounded-[8px] text-[var(--text-small)] font-semibold border transition tabular-nums ${
-                viewTab === 'day' && dateStr === tomorrowIso
-                  ? 'bg-[#1B2A4A] text-[#C9A24B] border-[#1B2A4A]'
-                  : 'bg-white text-[#2563EB] border-[#2563EB]/40 hover:bg-[#2563EB]/5'
-              }`}
-            >
-              {t('tomorrow')} ({stats?.tomorrowsHearings ?? 0})
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewTab('missed')}
-              className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-[8px] text-[var(--text-small)] font-semibold border transition tabular-nums ${
-                viewTab === 'missed'
-                  ? 'bg-[#B91C1C] text-white border-[#B91C1C]'
-                  : 'bg-[#B91C1C]/10 text-[#B91C1C] border-[#B91C1C]/30 hover:bg-[#B91C1C]/15'
-              }`}
-            >
-              <AlertTriangle className="w-3.5 h-3.5" />
-              {t('missed_dates')} ({stats?.missedDates ?? 0})
-            </button>
-          </div>
         </div>
       </div>
 
@@ -487,7 +443,7 @@ function DashboardContent() {
             <div className="flex items-center justify-between gap-2">
               <div className="min-w-0">
                 <div className="text-[var(--text-small)] font-normal text-[#4B5563]">Pending Fee</div>
-                <div className="text-[var(--text-heading)] font-semibold text-[#1F2937] leading-tight truncate tabular-nums">
+                <div className="text-[var(--text-title)] font-semibold text-[#1F2937] leading-tight truncate tabular-nums">
                   {formatINR(stats.fees.pending)}
                 </div>
               </div>
