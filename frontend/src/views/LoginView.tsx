@@ -220,46 +220,38 @@ export default function LoginPage() {
                 </div>
               </div>
 
-              <button
-                type="submit"
-                disabled={submitting || passkeyLoading}
-                className="nl-btn-primary w-full min-h-[40px]"
-              >
-                {submitting ? (
-                  <>
-                    <Loader2 className="w-4 h-4 animate-spin text-[#C9A24B]" />
-                    {isHi ? 'लॉगिन हो रहा है…' : 'Signing in…'}
-                  </>
-                ) : (
-                  <>{isHi ? 'लॉगिन करें' : 'Sign in'}</>
-                )}
-              </button>
+              <div className="flex items-center gap-2.5">
+                <button
+                  type="submit"
+                  disabled={submitting || passkeyLoading}
+                  className="nl-btn-primary flex-1 min-h-[44px]"
+                >
+                  {submitting ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin text-[#C9A24B]" />
+                      {isHi ? 'लॉगिन हो रहा है…' : 'Signing in…'}
+                    </>
+                  ) : (
+                    <>{isHi ? 'लॉगिन करें' : 'Sign in'}</>
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handlePasskeyLogin}
+                  disabled={submitting || passkeyLoading}
+                  aria-label={isHi ? 'Fingerprint / Passkey से लॉगिन करें' : 'Login with Passkey'}
+                  title={isHi ? 'Fingerprint / Passkey से लॉगिन करें' : 'Login with Fingerprint / Passkey'}
+                  className="w-[44px] h-[44px] rounded-full border border-[#1B2A4A]/25 bg-[#F3F5FA] text-[#1B2A4A] hover:bg-[#1B2A4A] hover:text-[#C9A24B] hover:border-[#1B2A4A] flex items-center justify-center shrink-0 transition active:scale-95 disabled:opacity-60"
+                >
+                  {passkeyLoading ? (
+                    <Loader2 className="w-5 h-5 animate-spin" />
+                  ) : (
+                    <Fingerprint className="w-5 h-5" />
+                  )}
+                </button>
+              </div>
             </form>
-
-            <div className="my-3.5 flex items-center gap-3 text-[12px] text-[#6B7280]">
-              <span className="h-px flex-1 bg-[#E5E7EB]" />
-              <span>{isHi ? 'या' : 'or'}</span>
-              <span className="h-px flex-1 bg-[#E5E7EB]" />
-            </div>
-
-            <button
-              type="button"
-              onClick={handlePasskeyLogin}
-              disabled={submitting || passkeyLoading}
-              className="nl-btn-outline w-full min-h-[42px] justify-center border-[#1B2A4A]/25 text-[#1B2A4A] hover:bg-[#F3F5FA]"
-            >
-              {passkeyLoading ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin text-[#1B2A4A]" />
-                  {isHi ? 'वेरिफ़ाई हो रहा है…' : 'Verifying…'}
-                </>
-              ) : (
-                <>
-                  <Fingerprint className="w-4 h-4 text-[#1B2A4A]" />
-                  {isHi ? 'Fingerprint / Passkey से लॉगिन करें' : 'Login with Passkey'}
-                </>
-              )}
-            </button>
           </div>
 
           <p className="mt-4 text-center text-[var(--text-table)] text-[#4B5563]">
