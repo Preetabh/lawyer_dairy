@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from '@/lib/link';
 import { AppShell } from '@/components/AppShell';
-import { useAuth, UserProfile } from '@/context/AuthContext';
+import { useAuth, type UserProfile } from '@/context/AuthContext';
 import { useLanguage } from '@/context/LanguageContext';
 import { apiFetch } from '@/lib/api';
 import {
