@@ -13,6 +13,7 @@
     "@astrojs/node": "^11.2.3",
     "@astrojs/react": "^7.1.11",
     "@astrojs/vercel": "^12.0.3",
+    "@simplewebauthn/browser": "^14.2.0",
     "astro": "^7.5.4",
     "lucide-react": "^0.469.0",
     "react": "^18.3.1",

@@ -18,6 +18,7 @@ interface AuthContextValue {
   user: UserProfile | null;
   loading: boolean;
   login: (email: string, password: string) => Promise<void>;
+  loginWithPasskey: (email?: string) => Promise<void>;
   register: (payload: {
     name: string;
     email: string;
@@ -84,6 +85,30 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUser(data.user);
   };
 
+  const loginWithPasskey = async (email?: string) => {
+    const { startAuthentication } = await import('@simplewebauthn/browser');
+    const optRes = await apiFetch<{ options: any; challengeToken: string }>(
+      '/auth/passkey/login-options',
+      {
+        method: 'POST',
+        body: JSON.stringify({ email: email?.trim() || '' })
+      }
+    );
+    const assertion = await startAuthentication({ optionsJSON: optRes.options });
+    const verifyRes = await apiFetch<{ token: string; user: UserProfile }>(
+      '/auth/passkey/login-verify',
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          response: assertion,
+          challengeToken: optRes.challengeToken
+        })
+      }
+    );
+    setToken(verifyRes.token);
+    setUser(verifyRes.user);
+  };
+
   const register = async (payload: {
     name: string;
     email: string;
@@ -106,7 +131,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, register, logout, refreshUser, setUser }}>
+    <AuthContext.Provider value={{ user, loading, login, loginWithPasskey, register, logout, refreshUser, setUser }}>
       {children}
     </AuthContext.Provider>
   );

@@ -5,6 +5,7 @@ const mongoose = require('mongoose');
 const connectDB = require('./config/db');
 
 const authRoutes = require('./routes/auth');
+const passkeyRoutes = require('./routes/passkey');
 const caseRoutes = require('./routes/cases');
 const clientRoutes = require('./routes/clients');
 const feeRoutes = require('./routes/fees');
@@ -102,6 +103,7 @@ app.use('/api', async (_req, _res, next) => {
   }
 });
 
+app.use('/api/auth/passkey', passkeyRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/cases', caseRoutes);
 app.use('/api/clients', clientRoutes);

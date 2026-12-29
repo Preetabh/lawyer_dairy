@@ -4,17 +4,18 @@ import { useRouter } from '@/lib/navigation';
 import { useAuth } from '@/context/AuthContext';
 import { useLanguage } from '@/context/LanguageContext';
 import { BrandLogo } from '@/components/BrandLogo';
-import { AlertCircle, Eye, EyeOff, Loader2 } from 'lucide-react';
+import { AlertCircle, Eye, EyeOff, Fingerprint, Loader2 } from 'lucide-react';
 
 export default function LoginPage() {
   const router = useRouter();
-  const { login } = useAuth();
+  const { login, loginWithPasskey } = useAuth();
   const { lang, setLang } = useLanguage();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [passkeyLoading, setPasskeyLoading] = useState(false);
 
   const isHi = lang === 'hi';
 
@@ -42,6 +43,36 @@ export default function LoginPage() {
       );
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handlePasskeyLogin = async () => {
+    setError('');
+    if (typeof window === 'undefined' || !window.PublicKeyCredential) {
+      setError(
+        isHi
+          ? 'यह ब्राउज़र Passkey / Fingerprint सपोर्ट नहीं करता।'
+          : 'This browser does not support Passkey / Fingerprint login.'
+      );
+      return;
+    }
+    setPasskeyLoading(true);
+    try {
+      await loginWithPasskey(email);
+      router.replace('/dashboard');
+    } catch (err: any) {
+      if (err?.name === 'NotAllowedError') {
+        setError(
+          isHi ? 'फिंगरप्रिंट / पासकी रद्द कर दी गई।' : 'Passkey verification was cancelled.'
+        );
+      } else {
+        setError(
+          err?.message ||
+            (isHi ? 'पासकी लॉगिन विफल रहा।' : 'Passkey sign-in failed.')
+        );
+      }
+    } finally {
+      setPasskeyLoading(false);
     }
   };
 
@@ -182,7 +213,7 @@ export default function LoginPage() {
 
               <button
                 type="submit"
-                disabled={submitting}
+                disabled={submitting || passkeyLoading}
                 className="nl-btn-primary w-full min-h-[40px]"
               >
                 {submitting ? (
@@ -195,6 +226,31 @@ export default function LoginPage() {
                 )}
               </button>
             </form>
+
+            <div className="my-3.5 flex items-center gap-3 text-[12px] text-[#6B7280]">
+              <span className="h-px flex-1 bg-[#E5E7EB]" />
+              <span>{isHi ? 'या' : 'or'}</span>
+              <span className="h-px flex-1 bg-[#E5E7EB]" />
+            </div>
+
+            <button
+              type="button"
+              onClick={handlePasskeyLogin}
+              disabled={submitting || passkeyLoading}
+              className="nl-btn-outline w-full min-h-[42px] justify-center border-[#1B2A4A]/25 text-[#1B2A4A] hover:bg-[#F3F5FA]"
+            >
+              {passkeyLoading ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin text-[#1B2A4A]" />
+                  {isHi ? 'वेरिफ़ाई हो रहा है…' : 'Verifying…'}
+                </>
+              ) : (
+                <>
+                  <Fingerprint className="w-4 h-4 text-[#1B2A4A]" />
+                  {isHi ? 'Fingerprint / Passkey से लॉगिन करें' : 'Login with Passkey'}
+                </>
+              )}
+            </button>
           </div>
 
           <p className="mt-4 text-center text-[var(--text-table)] text-[#4B5563]">

@@ -17,7 +17,9 @@ import {
   User,
   ListChecks,
   SlidersHorizontal,
-  ChevronDown
+  ChevronDown,
+  Fingerprint,
+  Loader2
 } from 'lucide-react';
 
 type Tab = 'general' | 'chamber' | 'lists';
@@ -83,6 +85,100 @@ export default function SettingsPage() {
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
+  const [passkeys, setPasskeys] = useState<
+    { id: string; name: string; deviceType?: string; backedUp?: boolean; createdAt?: string }[]
+  >([]);
+  const [passkeyBusy, setPasskeyBusy] = useState(false);
+
+  const loadPasskeys = async () => {
+    try {
+      const data = await apiFetch<{ passkeys: typeof passkeys }>('/auth/passkey/list');
+      setPasskeys(data.passkeys || []);
+    } catch {
+      // ignore if unsupported
+    }
+  };
+
+  useEffect(() => {
+    if (user) loadPasskeys();
+  }, [user]);
+
+  const handleEnablePasskey = async () => {
+    setError('');
+    setMessage('');
+    if (typeof window === 'undefined' || !window.PublicKeyCredential) {
+      setError(
+        isHi
+          ? 'यह ब्राउज़र Passkey / Fingerprint सपोर्ट नहीं करता।'
+          : 'This browser does not support Passkey / Fingerprint login.'
+      );
+      return;
+    }
+    setPasskeyBusy(true);
+    try {
+      const { startRegistration } = await import('@simplewebauthn/browser');
+      const optRes = await apiFetch<{ options: any; challengeToken: string }>(
+        '/auth/passkey/register-options',
+        { method: 'POST' }
+      );
+      const attResp = await startRegistration({ optionsJSON: optRes.options });
+      const ua = navigator.userAgent || '';
+      const deviceName = /Android/i.test(ua)
+        ? 'Android Fingerprint'
+        : /iPhone|iPad/i.test(ua)
+        ? 'iPhone / iPad Face ID'
+        : /Windows/i.test(ua)
+        ? 'Windows Hello'
+        : /Mac/i.test(ua)
+        ? 'Mac Touch ID'
+        : 'Passkey Device';
+
+      const verifyRes = await apiFetch<{ passkeys: typeof passkeys; message?: string }>(
+        '/auth/passkey/register-verify',
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            response: attResp,
+            challengeToken: optRes.challengeToken,
+            name: deviceName
+          })
+        }
+      );
+      setPasskeys(verifyRes.passkeys || []);
+      setMessage(
+        isHi
+          ? 'Fingerprint / Passkey लॉगिन चालू हो गया!'
+          : 'Fingerprint / Passkey login enabled!'
+      );
+    } catch (err: any) {
+      if (err?.name === 'NotAllowedError') {
+        setError(
+          isHi ? 'पासकी सेटअप रद्द कर दिया गया।' : 'Passkey setup was cancelled.'
+        );
+      } else {
+        setError(err?.message || 'Could not enable passkey');
+      }
+    } finally {
+      setPasskeyBusy(false);
+    }
+  };
+
+  const handleRemovePasskey = async (id: string) => {
+    setError('');
+    setMessage('');
+    setPasskeyBusy(true);
+    try {
+      const res = await apiFetch<{ passkeys: typeof passkeys }>(`/auth/passkey/${id}`, {
+        method: 'DELETE'
+      });
+      setPasskeys(res.passkeys || []);
+      setMessage(isHi ? 'पासकी हटा दी गई।' : 'Passkey removed.');
+    } catch (err: any) {
+      setError(err?.message || 'Could not remove passkey');
+    } finally {
+      setPasskeyBusy(false);
+    }
+  };
 
   const saveProfile = async (nextCourts = courts, nextStages = stages) => {
     setSaving(true);
@@ -304,6 +400,64 @@ export default function SettingsPage() {
                   </button>
                 ))}
               </div>
+            </div>
+
+            <div className="nl-card p-4 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-[var(--text-body)] font-semibold text-[#1B2A4A] flex items-center gap-2">
+                  <Fingerprint className="w-4 h-4 text-[#1B2A4A]" />
+                  {isHi ? 'Fingerprint / Passkey लॉगिन' : 'Fingerprint / Passkey Login'}
+                </h2>
+                {passkeys.length > 0 && (
+                  <span className="rounded-full bg-[#15803D]/10 text-[#15803D] px-2 py-0.5 text-[11px] font-semibold">
+                    {passkeys.length} active
+                  </span>
+                )}
+              </div>
+              <p className="text-[var(--text-small)] text-[#4B5563]">
+                {isHi
+                  ? 'बिना पासवर्ड डाले Fingerprint / Face ID / Windows Hello से तुरंत लॉगिन करें।'
+                  : 'Sign in instantly using Fingerprint, Face ID, or Windows Hello without typing your password.'}
+              </p>
+
+              {passkeys.length > 0 && (
+                <div className="divide-y divide-[#F1F3F7] rounded-[10px] border border-[#E5E8EF]">
+                  {passkeys.map((pk) => (
+                    <div
+                      key={pk.id}
+                      className="flex items-center justify-between gap-2 px-3 py-2 text-[var(--text-small)]"
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <Fingerprint className="w-4 h-4 text-[#15803D] shrink-0" />
+                        <span className="font-medium text-[#1B2A4A] truncate">{pk.name}</span>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={passkeyBusy}
+                        onClick={() => handleRemovePasskey(pk.id)}
+                        aria-label={`Remove ${pk.name}`}
+                        className="p-1 text-[#6B7280] hover:text-[#B91C1C] shrink-0"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              <button
+                type="button"
+                disabled={passkeyBusy}
+                onClick={handleEnablePasskey}
+                className="nl-btn-primary w-full sm:w-auto justify-center"
+              >
+                {passkeyBusy ? (
+                  <Loader2 className="w-4 h-4 animate-spin text-[#C9A24B]" />
+                ) : (
+                  <Fingerprint className="w-4 h-4 text-[#C9A24B]" />
+                )}
+                {isHi ? 'इस डिवाइस पर Fingerprint चालू करें' : 'Enable Passkey on This Device'}
+              </button>
             </div>
 
             <div className="nl-card p-4 space-y-2.5">

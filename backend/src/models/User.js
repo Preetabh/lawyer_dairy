@@ -55,7 +55,23 @@ const userSchema = new mongoose.Schema(
     avatarPublicId: { type: String, default: '', trim: true },
     courts: { type: [String], default: DEFAULT_COURTS },
     caseTypes: { type: [String], default: DEFAULT_CASE_TYPES },
-    stages: { type: [String], default: DEFAULT_STAGES }
+    stages: { type: [String], default: DEFAULT_STAGES },
+    passkeys: {
+      type: [
+        {
+          credentialID: { type: String, required: true },
+          publicKey: { type: String, required: true },
+          counter: { type: Number, default: 0 },
+          deviceType: { type: String, default: '' },
+          backedUp: { type: Boolean, default: false },
+          transports: { type: [String], default: [] },
+          name: { type: String, default: 'My Device' },
+          createdAt: { type: Date, default: Date.now }
+        }
+      ],
+      default: []
+    },
+    currentChallenge: { type: String, default: '' }
   },
   { timestamps: true }
 );

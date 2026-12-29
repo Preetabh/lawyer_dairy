@@ -1,0 +1,8 @@
+User-agent: *
+Allow: /
+Allow: /login
+Allow: /register
+Allow: /forgot-password
+
+Sitemap: https://courtregister.digenttech.in/sitemap.xml
+
