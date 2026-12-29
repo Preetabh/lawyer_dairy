@@ -61,10 +61,10 @@ function ActiveRouteView() {
 
   switch (pathname) {
     case '/':
-    case '/register':
-      return <RegisterView />;
     case '/login':
       return <LoginView />;
+    case '/register':
+      return <RegisterView />;
     case '/forgot-password':
       return <ForgotPasswordView />;
     case '/dashboard':
