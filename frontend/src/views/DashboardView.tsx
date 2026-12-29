@@ -206,7 +206,7 @@ function DashboardContent() {
               <Printer className="w-4 h-4 text-[#1B2A4A]" />
               {t('print_cause_list')}
             </button>
-            <Link href="/cases/new" className="nl-btn-primary">
+            <Link href="/cases/new" className="nl-btn-primary no-print">
               <Plus className="w-4 h-4 text-[#C9A24B]" />
               {t('add_case')}
             </Link>
@@ -252,22 +252,27 @@ function DashboardContent() {
         </div>
       </div>
 
-      {/* Print-only Letterhead */}
-      <div className="hidden print-only border-b-2 border-black pb-3 mb-4">
-        <div className="flex justify-between items-end">
-          <div>
-            <h1 className="nl-page-title">{user?.name} — Daily Cause List</h1>
-            <p className="text-[var(--text-small)] text-stone-700">
+      {/* Print-only Premium Legal Letterhead */}
+      <div className="hidden print-only border-b-2 border-[#1B2A4A] pb-3 mb-4 px-1">
+        <div className="flex justify-between items-end gap-6">
+          <div className="min-w-0 flex-1">
+            <div className="text-[8.5pt] uppercase tracking-[0.16em] text-[#A98432] font-semibold mb-0.5">
+              Daily Cause List
+            </div>
+            <h1 className="leading-tight">
+              {user?.name || 'Advocate'}
+            </h1>
+            <p className="text-[9.5pt] text-[#334155] mt-0.5">
               {user?.barCouncilNo && `Bar Council: ${user.barCouncilNo} · `}
               {user?.chamberAddress}
             </p>
           </div>
-          <div className="text-right text-[var(--text-small)]">
-            <div className="font-semibold">
+          <div className="text-right shrink-0 whitespace-nowrap">
+            <div className="text-[10.5pt] font-semibold text-[#1B2A4A]">
               {viewTab === 'missed' ? 'Missed Hearing Dates' : displayDate}
             </div>
-            <div>
-              Total Listed: {viewTab === 'missed' ? missedCases.length : hearings.length}
+            <div className="text-[9.5pt] text-[#475569] mt-0.5 tabular-nums">
+              Total Listed: <strong>{viewTab === 'missed' ? missedCases.length : hearings.length}</strong>
             </div>
           </div>
         </div>
@@ -717,7 +722,7 @@ function DashboardContent() {
         <div className="nl-card p-8 sm:p-10 text-center">
           <CalendarCheck className="w-9 h-9 text-[#4B5563]/40 mx-auto mb-2" />
           <h3 className="nl-card-title mb-4">No hearings for {formatDate(dateStr)}</h3>
-          <Link href="/cases/new" className="nl-btn-primary">
+          <Link href="/cases/new" className="nl-btn-primary no-print">
             <Plus className="w-4 h-4 text-[#C9A24B]" /> {t('add_case')}
           </Link>
         </div>

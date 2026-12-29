@@ -613,26 +613,44 @@
 
 /* Clean printable cause list and fee receipt */
 @media print {
+  @page {
+    size: A4;
+    margin: 14mm 12mm 16mm 12mm;
+  }
   html {
-    font-size: 12pt !important;
+    font-size: 11pt !important;
   }
   body {
     background: #ffffff !important;
-    color: #000000 !important;
+    background-image: none !important;
+    color: #111827 !important;
+    font-family: 'Georgia', 'Noto Sans Devanagari', 'Times New Roman', serif !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
   }
   .no-print {
     display: none !important;
   }
   .print-only {
     display: block !important;
+    font-family: 'Georgia', 'Noto Sans Devanagari', 'Times New Roman', serif !important;
+  }
+  .print-only h1 {
+    font-family: 'Georgia', 'Times New Roman', serif !important;
+    font-size: 18pt !important;
+    font-weight: 700 !important;
+    letter-spacing: -0.01em !important;
+    color: #1B2A4A !important;
+    margin: 0 0 2px 0 !important;
   }
   .print-full {
     margin: 0 !important;
-    padding: 0 0 38px 0 !important;
+    padding: 0 4px 44px 4px !important;
     width: 100% !important;
     max-width: 100% !important;
     box-shadow: none !important;
     border: none !important;
+    box-sizing: border-box !important;
   }
   .print-footer {
     display: flex !important;
@@ -642,10 +660,12 @@
     right: 0;
     align-items: center;
     justify-content: space-between;
-    padding: 6px 14px;
-    border-top: 1px solid #cbd5e1;
+    padding: 8px 4px 2px 4px;
+    border-top: 1.5px solid #1B2A4A;
     background: #ffffff;
-    font-size: 9pt;
+    font-family: 'Inter', 'Noto Sans Devanagari', system-ui, sans-serif !important;
+    font-size: 8.5pt;
+    letter-spacing: 0.01em;
     color: #334155;
   }
   table {
