@@ -3,8 +3,9 @@ node_modules/
 .pnp
 .pnp.js
 
-# Astro & Next.js build outputs
+# Astro, Vercel & Next.js build outputs
 .astro/
+.vercel/
 .next/
 out/
 build/
