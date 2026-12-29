@@ -519,6 +519,16 @@ export function AppShell({
           </div>
         </div>
       )}
+      {/* Global Print Footer — Advocate Name + CourtRegister branding at bottom of every printed page */}
+      <footer className="hidden print-footer">
+        <span>
+          <strong>{user?.name || 'Advocate'}</strong>
+          {user?.barCouncilNo ? ` · Bar Council: ${user.barCouncilNo}` : ''}
+        </span>
+        <span>
+          <strong>CourtRegister</strong> by DigentTech
+        </span>
+      </footer>
     </div>
   );
 }
