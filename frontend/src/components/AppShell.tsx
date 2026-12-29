@@ -211,14 +211,14 @@ export function AppShell({
                   {/* Compact 2-Column Floating Menu — ALWAYS above bottom dock (z-[60]), zero clipping */}
                   <div
                     role="menu"
-                    className="fixed sm:absolute right-3 sm:right-0 top-[4.35rem] sm:top-[calc(100%+10px)] z-[60] w-[min(21rem,calc(100vw-1.5rem))] max-h-[calc(100dvh-6rem)] overflow-y-auto overscroll-contain rounded-[24px] bg-white border border-[#DCE1EA] shadow-[0_20px_56px_rgba(27,42,74,0.28)] text-[#1F2937] p-3 space-y-2.5 animate-nl-expand"
+                    className="fixed sm:absolute right-3 sm:right-0 top-[4.35rem] sm:top-[calc(100%+10px)] z-[60] w-[min(21rem,calc(100vw-1.5rem))] max-h-[calc(100dvh-5rem)] overflow-y-auto no-scrollbar overscroll-contain rounded-[22px] bg-white border border-[#DCE1EA] shadow-[0_20px_56px_rgba(27,42,74,0.28)] text-[#1F2937] p-2.5 space-y-2 animate-nl-expand"
                   >
                     {/* Profile Card Header */}
                     <Link
                       href="/profile"
                       role="menuitem"
                       onClick={() => setMenuOpen(false)}
-                      className="flex items-center gap-3 rounded-[18px] bg-gradient-to-r from-[#1B2A4A] to-[#273E6E] text-white p-3 shadow-sm hover:opacity-95 transition"
+                      className="flex items-center gap-3 rounded-[16px] bg-gradient-to-r from-[#1B2A4A] to-[#273E6E] text-white p-2.5 shadow-sm hover:opacity-95 transition"
                     >
                       {user?.avatarUrl ? (
                         <img
@@ -253,14 +253,22 @@ export function AppShell({
                             href={href}
                             role="menuitem"
                             onClick={() => setMenuOpen(false)}
-                            className={`flex flex-col items-center justify-center gap-1 rounded-[14px] border p-2 min-h-[56px] text-[var(--text-small)] transition ${
+                            className={`flex flex-col items-center justify-center gap-1 rounded-[12px] border p-1.5 min-h-[50px] text-[var(--text-small)] transition ${
                               active
-                                ? 'bg-[#1B2A4A] border-[#1B2A4A] text-[#C9A24B] font-semibold'
+                                ? 'bg-[#1B2A4A] border-[#1B2A4A] font-semibold'
                                 : 'bg-[#F3F5FA] border-[#DCE1EA] text-[#1B2A4A] hover:bg-[#E8ECF4]'
                             }`}
                           >
-                            <Icon className="w-4 h-4" />
-                            <span className="truncate">{t(labelKey).split(' ')[0]}</span>
+                            <Icon
+                              className="w-4 h-4"
+                              style={active ? { color: '#C9A24B' } : undefined}
+                            />
+                            <span
+                              className="truncate"
+                              style={active ? { color: '#FFFFFF' } : undefined}
+                            >
+                              {t(labelKey).split(' ')[0]}
+                            </span>
                           </Link>
                         );
                       })}
@@ -287,7 +295,7 @@ export function AppShell({
                                 setMenuOpen(false);
                                 setTimeout(() => window.print(), 120);
                               }}
-                              className={`flex flex-col items-start gap-2 rounded-[16px] border p-3 text-left min-h-[72px] transition active:scale-[0.97] ${styles.box}`}
+                              className={`flex flex-col items-start gap-1.5 rounded-[14px] border p-2.5 text-left min-h-[60px] transition active:scale-[0.97] ${styles.box}`}
                             >
                               <span
                                 className={`w-8 h-8 rounded-[10px] flex items-center justify-center ${styles.icon}`}
@@ -307,7 +315,7 @@ export function AppShell({
                             href={item.href!}
                             role="menuitem"
                             onClick={() => setMenuOpen(false)}
-                            className={`flex flex-col items-start gap-2 rounded-[16px] border p-3 min-h-[72px] transition active:scale-[0.97] ${active ? 'ring-2 ring-[#1B2A4A]/40' : ''
+                            className={`flex flex-col items-start gap-1.5 rounded-[14px] border p-2.5 min-h-[60px] transition active:scale-[0.97] ${active ? 'ring-2 ring-[#1B2A4A]/40' : ''
                               } ${styles.box}`}
                           >
                             <span
