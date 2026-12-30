@@ -595,59 +595,31 @@ export default function ProfilePage() {
               </div>
             )}
 
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 pt-2 border-t border-[#E5E8EF]">
-              <div className="space-y-0.5 text-[var(--text-small)] text-[#4B5563] tabular-nums">
-                <div>
-                  {user?.role === 'admin'
-                    ? isHi
-                      ? 'एडमिन खाता — सभी प्लान एडमिन पैनल से प्रबंधित होते हैं।'
-                      : 'Platform Admin account — manage all advocate plans from Admin Portal.'
-                    : isHi
-                    ? 'प्लान दरें: ₹79 (1 माह) · ₹149 (2 माह) · ₹399 (6 माह) · ₹699 (1 वर्ष)'
-                    : 'Standard plans: ₹79 (1m) · ₹149 (2m) · ₹399 (6m) · ₹699 (1y)'}
-                </div>
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
-                  <a href="tel:+919194134646" className="hover:text-[#1B2A4A] font-semibold">
-                    +91-9194134646
-                  </a>
-                  <span>·</span>
+            <div className="flex flex-wrap items-center justify-end gap-2 pt-3 border-t border-[#E5E8EF]">
+              {user?.role === 'admin' ? (
+                <Link href="/admin" className="nl-btn-primary">
+                  <ShieldCheck className="w-4 h-4 text-[#C9A24B]" />
+                  <span>{isHi ? 'एडमिन पैनल खोलें' : 'Open Admin Portal'}</span>
+                </Link>
+              ) : (
+                <>
+                  <Link href="/#pricing" className="nl-btn-outline">
+                    <span>{isHi ? 'सभी प्लान देखें' : 'View Plans'}</span>
+                  </Link>
                   <a
-                    href="https://instagram.com/digenttech"
+                    href={`https://wa.me/919194134646?text=${encodeURIComponent(
+                      `Namaste DigentTech Team,\n\nI would like to renew/upgrade my CourtRegister plan.\n\nName: ${user?.name || ''}\nEmail: ${user?.email || ''}\nPhone: ${user?.phone || ''}\nCurrent Plan: ${planDisplayName}`
+                    )}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="hover:text-[#1B2A4A] font-semibold"
+                    className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-5 py-2 rounded-full bg-[#15803D] hover:bg-[#166534] text-white text-[var(--text-table)] font-semibold shadow-sm transition"
                   >
-                    Instagram: @digenttech
+                    <MessageCircle className="w-4 h-4" />
+                    <span>{isHi ? 'WhatsApp पर रिन्यू' : 'Renew on WhatsApp'}</span>
+                    <ArrowUpRight className="w-4 h-4" />
                   </a>
-                </div>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2 shrink-0">
-                {user?.role === 'admin' ? (
-                  <Link href="/admin" className="nl-btn-primary">
-                    <ShieldCheck className="w-4 h-4 text-[#C9A24B]" />
-                    <span>{isHi ? 'एडमिन पैनल खोलें' : 'Open Admin Portal'}</span>
-                  </Link>
-                ) : (
-                  <>
-                    <Link href="/#pricing" className="nl-btn-outline">
-                      <span>{isHi ? 'सभी प्लान देखें' : 'View Plans'}</span>
-                    </Link>
-                    <a
-                      href={`https://wa.me/919194134646?text=${encodeURIComponent(
-                        `Namaste DigentTech Team,\n\nI would like to renew/upgrade my CourtRegister plan.\n\nName: ${user?.name || ''}\nEmail: ${user?.email || ''}\nPhone: ${user?.phone || ''}\nCurrent Plan: ${planDisplayName}`
-                      )}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-5 py-2 rounded-full bg-[#15803D] hover:bg-[#166534] text-white text-[var(--text-table)] font-semibold shadow-sm transition"
-                    >
-                      <MessageCircle className="w-4 h-4" />
-                      <span>{isHi ? 'WhatsApp पर रिन्यू' : 'Renew on WhatsApp'}</span>
-                      <ArrowUpRight className="w-4 h-4" />
-                    </a>
-                  </>
-                )}
-              </div>
+                </>
+              )}
             </div>
           </div>
         </section>
