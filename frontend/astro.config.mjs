@@ -12,5 +12,8 @@ export default defineConfig({
   security: {
     checkOrigin: false
   },
+  devToolbar: {
+    enabled: false
+  },
   integrations: [react()]
 });

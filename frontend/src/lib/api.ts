@@ -144,6 +144,8 @@ function mutationSuccessMessage(method: string, path: string, payload: any): str
     return payload.message.trim();
   }
   if (clean === '/auth/login') return 'Signed in successfully';
+  if (clean === '/auth/send-signup-otp') return 'Verification OTP sent to your email';
+  if (clean === '/auth/verify-signup-otp') return 'Email verified';
   if (clean === '/auth/register') return 'Account created!';
   if (clean === '/auth/profile') return 'Profile & settings saved';
   if (clean === '/auth/avatar') return method === 'DELETE' ? 'Profile photo removed' : 'Profile photo updated';

@@ -9,6 +9,19 @@ export interface UserProfile {
   phone: string;
   chamberAddress: string;
   avatarUrl?: string;
+  emailVerified?: boolean;
+  role?: 'user' | 'admin';
+  accountStatus?: 'active' | 'suspended';
+  createdAt?: string | null;
+  lastLoginAt?: string | null;
+  subscription?: {
+    plan: 'trial' | 'monthly' | 'quarterly' | 'yearly' | 'lifetime' | 'custom';
+    startDate: string | null;
+    endDate: string | null;
+    notes: string;
+  };
+  subscriptionState?: 'lifetime' | 'active' | 'expiring_soon' | 'expired';
+  daysRemaining?: number | null;
   courts: string[];
   caseTypes: string[];
   stages: string[];
@@ -17,14 +30,15 @@ export interface UserProfile {
 interface AuthContextValue {
   user: UserProfile | null;
   loading: boolean;
-  login: (email: string, password: string) => Promise<void>;
+  login: (email: string, password: string) => Promise<UserProfile>;
   loginWithPasskey: (email?: string) => Promise<void>;
   register: (payload: {
     name: string;
     email: string;
+    phone: string;
     password: string;
+    verificationToken: string;
     barCouncilNo?: string;
-    phone?: string;
     chamberAddress?: string;
   }) => Promise<void>;
   logout: () => void;
@@ -76,13 +90,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     refreshUser();
   }, [refreshUser]);
 
-  const login = async (email: string, password: string) => {
+  const login = async (email: string, password: string): Promise<UserProfile> => {
     const data = await apiFetch<{ token: string; user: UserProfile }>('/auth/login', {
       method: 'POST',
       body: JSON.stringify({ email, password })
     });
     setToken(data.token);
     setUser(data.user);
+    return data.user;
   };
 
   const loginWithPasskey = async (email?: string) => {
@@ -112,9 +127,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const register = async (payload: {
     name: string;
     email: string;
+    phone: string;
     password: string;
+    verificationToken: string;
     barCouncilNo?: string;
-    phone?: string;
     chamberAddress?: string;
   }) => {
     const data = await apiFetch<{ token: string; user: UserProfile }>('/auth/register', {

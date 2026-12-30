@@ -45,9 +45,27 @@ function isMailerConfigured() {
   return isBrevoConfigured() || isSmtpConfigured();
 }
 
-function buildOtpEmailContent({ name, otp, expiresMinutes }) {
+function buildOtpEmailContent({ name, otp, expiresMinutes, purpose = 'reset' }) {
   const safeName = (name || 'Advocate').replace(/[<>]/g, '');
-  const subject = `${otp} — CourtRegister by digenttech Password Reset OTP`;
+  const isSignup = purpose === 'signup';
+  // Leading 6 digits + "verification code" helps Gmail/Android show a native "Copy OTP" button
+  const subject = isSignup
+    ? `${otp} is your CourtRegister verification code`
+    : `${otp} is your CourtRegister password reset code`;
+
+  const introEn = isSignup
+    ? 'Welcome to CourtRegister! Use the 6-digit verification code below to verify your email address and create your account:'
+    : 'We received a request to reset your CourtRegister password. Use the verification code below to continue:';
+
+  const labelEn = isSignup ? 'Email Verification Code (OTP)' : 'One-Time Password (OTP)';
+
+  const noteEn = isSignup
+    ? 'Security notice: Never share this code with anyone. If you did not try to create a CourtRegister account, you can safely ignore this email.'
+    : 'Security notice: Never share this OTP with anyone. If you did not request this reset, you can safely ignore this email.';
+
+  const hindiLine = isSignup
+    ? `CourtRegister पर अपना ईमेल सत्यापित करके नया खाता बनाने के लिए आपका 6 अंकों का OTP <strong style="font-weight:600;color:#1B2A4A;">${otp}</strong> है। यह <strong style="font-weight:600;color:#1B2A4A;">${expiresMinutes} मिनट</strong> तक मान्य है। इसे किसी के साथ साझा न करें।`
+    : `पासवर्ड रीसेट करने के लिए आपका 6 अंकों का OTP <strong style="font-weight:600;color:#1B2A4A;">${otp}</strong> है। यह <strong style="font-weight:600;color:#1B2A4A;">${expiresMinutes} मिनट</strong> तक मान्य है। इसे किसी के साथ साझा न करें।`;
 
   const text = [
     'CourtRegister by digenttech — Advocate Diary & Handbook',
@@ -55,13 +73,22 @@ function buildOtpEmailContent({ name, otp, expiresMinutes }) {
     '',
     `Hello ${safeName},`,
     '',
-    `Your 6-digit OTP to reset your CourtRegister password is: ${otp}`,
-    `This OTP is valid for ${expiresMinutes} minutes. Do not share it with anyone.`,
+    isSignup
+      ? 'Your verification code to create your CourtRegister account is:'
+      : 'Your verification code to reset your CourtRegister password is:',
     '',
-    'If you did not request a password reset, please ignore this email.',
+    otp,
+    '',
+    `Valid for ${expiresMinutes} minutes. Do not share it with anyone.`,
+    '',
+    isSignup
+      ? 'If you did not try to sign up, please ignore this email.'
+      : 'If you did not request a password reset, please ignore this email.',
     '',
     `नमस्ते ${safeName},`,
-    `CourtRegister पासवर्ड रीसेट करने के लिए आपका 6 अंकों का OTP है: ${otp}`,
+    isSignup
+      ? `CourtRegister खाता बनाने के लिए आपका ईमेल सत्यापन OTP है: ${otp}`
+      : `CourtRegister पासवर्ड रीसेट करने के लिए आपका 6 अंकों का OTP है: ${otp}`,
     `यह OTP ${expiresMinutes} मिनट तक मान्य है। इसे किसी के साथ साझा न करें।`,
     '',
     '— CourtRegister by digenttech'
@@ -89,9 +116,9 @@ function buildOtpEmailContent({ name, otp, expiresMinutes }) {
                       <img
                         src="${BRAND_LOGO_URL}"
                         alt="CourtRegister Logo"
-                        width="64"
-                        height="64"
-                        style="display:block;width:64px;height:64px;border-radius:14px;border:2px solid #C9A24B;background-color:#F6F0E1;"
+                        width="72"
+                        height="72"
+                        style="display:block;width:72px;height:72px;border-radius:16px;border:2px solid #C9A24B;background-color:#F6F0E1;"
                       />
                     </td>
                   </tr>
@@ -119,24 +146,50 @@ function buildOtpEmailContent({ name, otp, expiresMinutes }) {
             <!-- Main Body -->
             <tr>
               <td style="padding:28px 26px 22px;">
+                <!-- Sender Identity Strip with Logo (Profile Badge) -->
+                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 18px;border-bottom:1px solid #E5E7EB;padding-bottom:14px;">
+                  <tr>
+                    <td width="40" valign="middle">
+                      <img
+                        src="${BRAND_LOGO_URL}"
+                        alt="CourtRegister"
+                        width="34"
+                        height="34"
+                        style="display:block;width:34px;height:34px;border-radius:8px;border:1px solid #C9A24B;"
+                      />
+                    </td>
+                    <td valign="middle" style="padding-left:10px;">
+                      <div style="font-size:14px;font-weight:600;color:#1B2A4A;line-height:1.25;">
+                        CourtRegister <span style="font-weight:400;color:#4B5563;">by DigentTech</span>
+                      </div>
+                      <div style="font-size:12px;color:#4B5563;line-height:1.3;">
+                        Verified Security Mail
+                      </div>
+                    </td>
+                  </tr>
+                </table>
+
                 <p style="margin:0 0 8px;font-size:16px;font-weight:600;line-height:1.5;color:#1B2A4A;">
                   Hello ${safeName},
                 </p>
                 <p style="margin:0 0 20px;font-size:15px;font-weight:400;line-height:1.5;color:#4B5563;">
-                  We received a request to reset your CourtRegister password. Use the verification code below to continue:
+                  ${introEn}
                 </p>
 
-                <!-- Prominent OTP Box -->
+                <!-- Prominent Tap-to-Select & Copy OTP Box -->
                 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 18px;">
                   <tr>
-                    <td align="center" style="background-color:#F3F5FA;border:1px solid #C9A24B;border-radius:10px;padding:18px 14px;">
-                      <div style="font-size:12px;font-weight:600;letter-spacing:0.12em;text-transform:uppercase;color:#4B5563;margin-bottom:6px;">
-                        One-Time Password (OTP)
+                    <td align="center" style="background-color:#F3F5FA;border:1px solid #DCE1EA;border-radius:12px;padding:20px 14px;">
+                      <div style="font-size:12px;font-weight:600;letter-spacing:0.12em;text-transform:uppercase;color:#4B5563;margin-bottom:10px;">
+                        ${labelEn}
                       </div>
-                      <div style="font-size:32px;font-weight:600;letter-spacing:10px;color:#1B2A4A;font-variant-numeric:tabular-nums;padding-left:10px;">
-                        ${otp}
+                      <div style="display:inline-block;background-color:#FFFFFF;border:1.5px dashed #C9A24B;border-radius:10px;padding:12px 22px 12px 30px;font-family:'SFMono-Regular',Consolas,'Courier New',monospace;font-size:32px;font-weight:600;letter-spacing:8px;color:#1B2A4A;font-variant-numeric:tabular-nums;user-select:all;-webkit-user-select:all;-moz-user-select:all;cursor:pointer;">${otp}</div>
+                      <div style="margin-top:12px;">
+                        <span style="display:inline-block;background-color:#1B2A4A;color:#C9A24B;font-size:12px;font-weight:600;padding:6px 14px;border-radius:999px;letter-spacing:0.02em;">
+                          Copy Code · Tap OTP above to select all
+                        </span>
                       </div>
-                      <div style="font-size:13px;font-weight:400;color:#4B5563;margin-top:8px;">
+                      <div style="font-size:13px;font-weight:400;color:#4B5563;margin-top:10px;">
                         Valid for <strong style="font-weight:600;color:#1B2A4A;">${expiresMinutes} minutes</strong>
                       </div>
                     </td>
@@ -144,7 +197,7 @@ function buildOtpEmailContent({ name, otp, expiresMinutes }) {
                 </table>
 
                 <p style="margin:0 0 16px;font-size:13px;line-height:1.5;color:#B91C1C;background-color:#FEF2F2;border:1px solid #FECACA;border-radius:8px;padding:10px 12px;">
-                  Security notice: Never share this OTP with anyone. If you did not request this reset, you can safely ignore this email.
+                  ${noteEn}
                 </p>
 
                 <!-- Hindi Section -->
@@ -152,7 +205,7 @@ function buildOtpEmailContent({ name, otp, expiresMinutes }) {
                   <tr>
                     <td style="padding-top:14px;font-family:'Noto Sans Devanagari',Arial,sans-serif;font-size:13px;line-height:1.7;color:#4B5563;">
                       नमस्ते ${safeName},<br />
-                      पासवर्ड रीसेट करने के लिए आपका 6 अंकों का OTP <strong style="font-weight:600;color:#1B2A4A;">${otp}</strong> है। यह <strong style="font-weight:600;color:#1B2A4A;">${expiresMinutes} मिनट</strong> तक मान्य है। इसे किसी के साथ साझा न करें।
+                      ${hindiLine}
                     </td>
                   </tr>
                 </table>
@@ -213,7 +266,7 @@ async function sendViaBrevo({ to, name, subject, text, html }) {
   }
 }
 
-async function sendPasswordResetOtpEmail({ to, name, otp, expiresMinutes = 10 }) {
+async function sendOtpEmail({ to, name, otp, expiresMinutes = 10, purpose = 'reset' }) {
   if (!isMailerConfigured()) {
     const err = new Error(
       'Email OTP service is not configured yet. Set BREVO_API_KEY and BREVO_SENDER_EMAIL (or SMTP_USER and SMTP_PASS) in backend/.env.'
@@ -222,7 +275,7 @@ async function sendPasswordResetOtpEmail({ to, name, otp, expiresMinutes = 10 })
     throw err;
   }
 
-  const content = buildOtpEmailContent({ name, otp, expiresMinutes });
+  const content = buildOtpEmailContent({ name, otp, expiresMinutes, purpose });
 
   // Prefer Brevo REST API v3 when BREVO_API_KEY + BREVO_SENDER_EMAIL are set
   if (isBrevoConfigured()) {
@@ -250,4 +303,17 @@ async function sendPasswordResetOtpEmail({ to, name, otp, expiresMinutes = 10 })
   });
 }
 
-module.exports = { isMailerConfigured, isBrevoConfigured, sendPasswordResetOtpEmail };
+async function sendPasswordResetOtpEmail(args) {
+  return sendOtpEmail({ ...args, purpose: 'reset' });
+}
+
+async function sendSignupVerificationOtpEmail(args) {
+  return sendOtpEmail({ ...args, purpose: 'signup' });
+}
+
+module.exports = {
+  isMailerConfigured,
+  isBrevoConfigured,
+  sendPasswordResetOtpEmail,
+  sendSignupVerificationOtpEmail
+};

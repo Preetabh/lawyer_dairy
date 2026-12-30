@@ -21,6 +21,7 @@ import {
   CheckCircle2,
   Printer,
   ChevronRight,
+  ShieldCheck,
   type LucideIcon
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
@@ -331,8 +332,20 @@ export function AppShell({
                       })}
                     </div>
 
-                    {/* Clean Footer Rows: Profile · Settings · Sign Out */}
+                    {/* Clean Footer Rows: Admin (admins only) · Profile · Settings · Sign Out */}
                     <div className="pt-2 border-t border-[#E5E8EF] space-y-1">
+                      {user?.role === 'admin' && (
+                        <Link
+                          href="/admin"
+                          role="menuitem"
+                          onClick={() => setMenuOpen(false)}
+                          className="flex items-center gap-3 rounded-[14px] px-2.5 min-h-[44px] text-[var(--text-table)] font-semibold text-[#1B2A4A] bg-[#F3F5FA] hover:bg-[#E8ECF4] border border-[#DCE1EA] transition"
+                        >
+                          <ShieldCheck className="w-5 h-5 text-[#1B2A4A] shrink-0" />
+                          <span className="flex-1">{isHi ? 'एडमिन पैनल' : 'Admin Portal'}</span>
+                          <ChevronRight className="w-4 h-4 text-[#4B5563]/60" />
+                        </Link>
+                      )}
                       <Link
                         href="/profile"
                         role="menuitem"
@@ -381,6 +394,43 @@ export function AppShell({
             <div className="h-8 w-48 rounded-[8px] bg-[#E5E8EF]/80 animate-pulse" />
             <div className="h-24 w-full rounded-[12px] bg-[#E5E8EF]/65 animate-pulse" />
             <div className="h-24 w-full rounded-[12px] bg-[#E5E8EF]/55 animate-pulse" />
+          </div>
+        ) : user &&
+          user.role !== 'admin' &&
+          (user.accountStatus === 'suspended' || user.subscriptionState === 'expired') ? (
+          <div className="max-w-md mx-auto mt-10 nl-card p-6 sm:p-8 text-center space-y-4">
+            <span className="w-14 h-14 rounded-full bg-[#B91C1C]/10 border border-[#B91C1C]/30 text-[#B91C1C] flex items-center justify-center mx-auto">
+              <AlertTriangle className="w-7 h-7" />
+            </span>
+            <h1 className="nl-section-heading text-[#B91C1C]">
+              {user.accountStatus === 'suspended'
+                ? isHi
+                  ? 'खाता निलंबित है'
+                  : 'Account Suspended'
+                : isHi
+                ? 'सब्सक्रिप्शन समाप्त हो गया'
+                : 'Subscription Expired'}
+            </h1>
+            <p className="text-[var(--text-table)] text-[#4B5563]">
+              {user.accountStatus === 'suspended'
+                ? isHi
+                  ? 'आपका खाता अस्थायी रूप से बंद किया गया है। कृपया CourtRegister सपोर्ट से संपर्क करें।'
+                  : 'Your account has been suspended by the administrator. Please contact CourtRegister support.'
+                : user.subscription?.endDate
+                ? isHi
+                  ? `आपकी वैधता ${new Date(user.subscription.endDate).toLocaleDateString('en-IN')} को समाप्त हो गई है। नवीनीकरण के लिए सपोर्ट से संपर्क करें।`
+                  : `Your plan expired on ${new Date(user.subscription.endDate).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}. Please contact CourtRegister support to renew.`
+                : isHi
+                ? 'आपका सब्सक्रिप्शन समाप्त हो गया है। नवीनीकरण के लिए सपोर्ट से संपर्क करें।'
+                : 'Your subscription has expired. Please contact CourtRegister support to renew.'}
+            </p>
+            <div className="text-[var(--text-small)] text-[#4B5563] bg-[#F3F5FA] rounded-[12px] px-3 py-2">
+              {user.email}
+            </div>
+            <button type="button" onClick={handleLogout} className="nl-btn-primary w-full">
+              <LogOut className="w-4 h-4 text-[#C9A24B]" />
+              <span>{t('sign_out')}</span>
+            </button>
           </div>
         ) : (
           children

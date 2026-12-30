@@ -33,8 +33,18 @@ export default function LoginPage() {
     }
     setSubmitting(true);
     try {
-      await login(email.trim(), password);
-      router.replace('/dashboard');
+      const loggedIn = await login(email.trim(), password);
+      const nextParam =
+        typeof window !== 'undefined'
+          ? new URLSearchParams(window.location.search).get('next')
+          : null;
+      const safeNext =
+        nextParam && nextParam.startsWith('/') && !nextParam.startsWith('//')
+          ? nextParam
+          : loggedIn?.role === 'admin'
+          ? '/admin'
+          : '/dashboard';
+      router.replace(safeNext);
     } catch (err: any) {
       setError(
         err.message ||

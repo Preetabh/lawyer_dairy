@@ -18,6 +18,7 @@ import HearingNewView from './HearingNewView';
 import ImportView from './ImportView';
 import ProfileView from './ProfileView';
 import SettingsView from './SettingsView';
+import AdminView from './AdminView';
 
 const ROUTE_TITLES: Record<string, string> = {
   '/': 'CourtRegister — Advocate Diary & Handbook',
@@ -36,7 +37,8 @@ const ROUTE_TITLES: Record<string, string> = {
   '/hearings/new': 'Log Hearing — CourtRegister',
   '/import': 'Import Old Data — CourtRegister',
   '/profile': 'My Profile — CourtRegister',
-  '/settings': 'Chamber & Backup — CourtRegister'
+  '/settings': 'Chamber & Backup — CourtRegister',
+  '/admin': 'Admin Portal — CourtRegister'
 };
 
 function normalizePath(pathname: string): string {
@@ -93,6 +95,8 @@ function ActiveRouteView() {
       return <ProfileView />;
     case '/settings':
       return <SettingsView />;
+    case '/admin':
+      return <AdminView />;
     default:
       if (/^\/cases\/[^/?#]+$/.test(pathname)) {
         return <CaseDetailView key={pathname} />;
@@ -127,3 +131,4 @@ export const HearingNewPage = SpaApp;
 export const ImportPage = SpaApp;
 export const ProfilePage = SpaApp;
 export const SettingsPage = SpaApp;
+export const AdminPage = SpaApp;

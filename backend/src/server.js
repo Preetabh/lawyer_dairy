@@ -14,6 +14,7 @@ const documentRoutes = require('./routes/documents');
 const handbookRoutes = require('./routes/handbook');
 const backupRoutes = require('./routes/backup');
 const importRoutes = require('./routes/import');
+const adminRoutes = require('./routes/admin');
 
 const app = express();
 
@@ -113,6 +114,7 @@ app.use('/api/documents', documentRoutes);
 app.use('/api/handbook', handbookRoutes);
 app.use('/api/backup', backupRoutes);
 app.use('/api/import', importRoutes);
+app.use('/api/admin', adminRoutes);
 
 // 404 handler
 app.use((_req, res) => {
