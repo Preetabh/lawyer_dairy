@@ -60,9 +60,11 @@ const userSchema = new mongoose.Schema(
     subscription: {
       plan: {
         type: String,
-        enum: ['trial', 'monthly', 'quarterly', 'yearly', 'lifetime', 'custom'],
+        enum: ['trial', 'monthly', 'bimonthly', 'quarterly', 'halfyearly', 'yearly', 'lifetime', 'custom'],
         default: 'lifetime'
       },
+      planLabel: { type: String, default: '', trim: true },
+      amountPaid: { type: Number, default: 0, min: 0 },
       startDate: { type: Date, default: null },
       endDate: { type: Date, default: null },
       notes: { type: String, default: '', trim: true }

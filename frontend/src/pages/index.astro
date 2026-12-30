@@ -1,8 +1,11 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
-import { LoginPage } from '@/views/AppPages';
+import { LandingPage } from '@/views/AppPages';
 ---
 
-<BaseLayout title="Sign In — CourtRegister">
-  <LoginPage client:only="react" />
+<BaseLayout
+  title="CourtRegister by DigentTech — Smart Digital Advocate Diary"
+  description="Free launch trial for the first 200 Indian advocates — then paid plans starting at ₹79/month (₹149 for 2 months). Daily cause list, case register, hearing history, fee ledger, documents & IPC to BNS handbook."
+>
+  <LandingPage client:only="react" />
 </BaseLayout>

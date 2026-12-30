@@ -73,11 +73,11 @@ function getPreviousHearingDate(item: CauseItem): string | null {
   return dates[0] ? dates[0].toISOString() : null;
 }
 
-function shortDayMonth(dateStr?: string | null): string {
+function shortDayMonth(dateStr?: string | null, isHi = false): string {
   if (!dateStr) return '—';
   const d = new Date(dateStr);
   if (Number.isNaN(d.getTime())) return '—';
-  return d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' });
+  return d.toLocaleDateString(isHi ? 'hi-IN' : 'en-IN', { day: '2-digit', month: 'short' });
 }
 
 function courtInitials(name: string): string {
@@ -97,6 +97,7 @@ function daysOverdue(dateStr: string): number {
 function DashboardContent() {
   const { user } = useAuth();
   const { lang, t } = useLanguage();
+  const isHi = lang === 'hi';
   const searchParams = useSearchParams();
   const initialTab = searchParams.get('tab') === 'missed' ? 'missed' : 'day';
   const [viewTab, setViewTab] = useState<'day' | 'missed'>(initialTab);
@@ -180,12 +181,20 @@ function DashboardContent() {
     setViewTab('day');
   };
 
-  const displayDate = new Date(dateStr + 'T00:00:00').toLocaleDateString('en-IN', {
+  const displayDate = new Date(dateStr + 'T00:00:00').toLocaleDateString(isHi ? 'hi-IN' : 'en-IN', {
     weekday: 'long',
     day: '2-digit',
     month: 'long',
     year: 'numeric'
   });
+
+  const displayShortDate = isHi
+    ? new Date(dateStr + 'T00:00:00').toLocaleDateString('hi-IN', {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric'
+      })
+    : formatDate(dateStr);
 
   const groupedByCourt = hearings.reduce<Record<string, CauseItem[]>>((acc, item) => {
     const key = item.court || 'Other Court';
@@ -219,7 +228,7 @@ function DashboardContent() {
             <button
               onClick={() => shiftDate(-1)}
               className="min-w-[44px] min-h-[44px] rounded-full bg-white border border-[#DCE1EA] text-[#1B2A4A] flex items-center justify-center shadow-sm active:scale-95 transition"
-              aria-label="Previous day"
+              aria-label={isHi ? 'पिछला दिन' : 'Previous day'}
             >
               <ChevronLeft className="w-4 h-4" />
             </button>
@@ -235,7 +244,7 @@ function DashboardContent() {
             <button
               onClick={() => shiftDate(1)}
               className="min-w-[44px] min-h-[44px] rounded-full bg-white border border-[#DCE1EA] text-[#1B2A4A] flex items-center justify-center shadow-sm active:scale-95 transition"
-              aria-label="Next day"
+              aria-label={isHi ? 'अगला दिन' : 'Next day'}
             >
               <ChevronRight className="w-4 h-4" />
             </button>
@@ -343,7 +352,7 @@ function DashboardContent() {
                 viewTab === 'missed' ? 'text-white/95' : 'text-[#B91C1C]'
               }`}
             >
-              Missed
+              {isHi ? 'छूटी' : 'Missed'}
             </div>
             <div
               className={`text-[var(--text-title)] font-semibold leading-tight tabular-nums mt-0.5 ${
@@ -416,7 +425,7 @@ function DashboardContent() {
           >
             <div className="flex items-center justify-between gap-2">
               <div>
-                <div className="text-[var(--text-small)] font-normal text-[#B91C1C]">Missed</div>
+                <div className="text-[var(--text-small)] font-normal text-[#B91C1C]">{isHi ? 'छूटी' : 'Missed'}</div>
                 <div className="text-[var(--text-title)] font-semibold text-[#B91C1C] leading-tight tabular-nums">
                   {stats.missedDates}
                 </div>
@@ -431,7 +440,7 @@ function DashboardContent() {
           >
             <div className="flex items-center justify-between gap-2">
               <div>
-                <div className="text-[var(--text-small)] font-normal text-[#4B5563]">Active</div>
+                <div className="text-[var(--text-small)] font-normal text-[#4B5563]">{isHi ? 'चालू' : 'Active'}</div>
                 <div className="text-[var(--text-title)] font-semibold text-[#1F2937] leading-tight tabular-nums">
                   {stats.activeCases}
                   <span className="text-[var(--text-small)] font-normal text-[#4B5563]">/{stats.totalCases}</span>
@@ -447,7 +456,7 @@ function DashboardContent() {
           >
             <div className="flex items-center justify-between gap-2">
               <div className="min-w-0">
-                <div className="text-[var(--text-small)] font-normal text-[#4B5563]">Pending Fee</div>
+                <div className="text-[var(--text-small)] font-normal text-[#4B5563]">{isHi ? 'बकाया फीस' : 'Pending Fee'}</div>
                 <div className="text-[var(--text-title)] font-semibold text-[#1F2937] leading-tight truncate tabular-nums">
                   {formatINR(stats.fees.pending)}
                 </div>
@@ -462,7 +471,7 @@ function DashboardContent() {
           >
             <div className="flex items-center justify-between gap-2">
               <div>
-                <div className="text-[var(--text-small)] font-normal text-[#4B5563]">Tasks</div>
+                <div className="text-[var(--text-small)] font-normal text-[#4B5563]">{isHi ? 'कार्य' : 'Tasks'}</div>
                 <div className="text-[var(--text-title)] font-semibold text-[#1F2937] leading-tight tabular-nums">
                   {stats.pendingReminders}
                 </div>
@@ -488,16 +497,16 @@ function DashboardContent() {
               <strong className="text-[#B91C1C]">{t('missed_title')}</strong> — {t('missed_subtitle')}
             </span>
             <span className="font-semibold text-[#B91C1C] tabular-nums">
-              {missedCases.length} overdue
+              {isHi ? `${missedCases.length} विलंबित` : `${missedCases.length} overdue`}
             </span>
           </>
         ) : (
           <>
             <span>
-              Cause list: <strong className="text-[#1F2937]">{displayDate}</strong>
+              {isHi ? 'कॉज लिस्ट:' : 'Cause list:'} <strong className="text-[#1F2937]">{displayDate}</strong>
             </span>
             <span className="font-semibold tabular-nums">
-              {hearings.length} matter{hearings.length === 1 ? '' : 's'}
+              {isHi ? `${hearings.length} मामले` : `${hearings.length} matter${hearings.length === 1 ? '' : 's'}`}
             </span>
           </>
         )}
@@ -507,14 +516,14 @@ function DashboardContent() {
       {viewTab === 'missed' ? (
         missedLoading ? (
           <div className="nl-card p-8 text-center text-[var(--text-table)] text-[#4B5563]">
-            Checking missed dates…
+            {isHi ? 'छूटी तारीखें देखी जा रही हैं…' : 'Checking missed dates…'}
           </div>
         ) : missedCases.length === 0 ? (
           <div className="nl-card p-10 text-center">
             <CheckCircle2 className="w-10 h-10 text-[#15803D] mx-auto mb-3" />
-            <h3 className="nl-card-title">All caught up!</h3>
+            <h3 className="nl-card-title">{isHi ? 'सब अपडेट है!' : 'All caught up!'}</h3>
             <p className="text-[var(--text-table)] text-[#4B5563] mt-1">
-              No pending cases have an overdue hearing date.
+              {isHi ? 'किसी भी लंबित मामले की सुनवाई तारीख बकाया नहीं है।' : 'No pending cases have an overdue hearing date.'}
             </p>
           </div>
         ) : (
@@ -552,20 +561,20 @@ function DashboardContent() {
                         </div>
                       </div>
                       <span className="shrink-0 rounded-full bg-[#B91C1C]/10 border border-[#B91C1C]/30 text-[#B91C1C] px-2.5 py-1 text-[var(--text-small)] font-semibold tabular-nums whitespace-nowrap">
-                        {overdue}d overdue
+                        {isHi ? `${overdue} दिन विलंबित` : `${overdue}d overdue`}
                       </span>
                     </div>
 
                     <div className="flex flex-wrap items-center justify-between gap-1.5 text-[var(--text-small)] text-[#4B5563]">
                       <span>
-                        Missed:{' '}
+                        {isHi ? 'छूटी तारीख:' : 'Missed:'}{' '}
                         <span className="font-semibold text-[#B91C1C] tabular-nums">
                           {formatDate(c.nextHearingDate)}
                         </span>
                       </span>
                       {pending > 0 ? (
                         <span className="rounded-full bg-[#B91C1C]/10 border border-[#B91C1C]/25 text-[#B91C1C] px-2.5 py-0.5 text-[var(--text-small)] font-semibold tabular-nums">
-                          Pending {formatINR(pending)}
+                          {isHi ? `बकाया ${formatINR(pending)}` : `Pending ${formatINR(pending)}`}
                         </span>
                       ) : (
                         <span className="text-[#4B5563] truncate">{c.stage}</span>
@@ -612,12 +621,12 @@ function DashboardContent() {
                 <table className="nl-table text-left">
                   <thead>
                     <tr>
-                      <th className="px-4 py-2.5 border-r">Case</th>
-                      <th className="px-4 py-2.5 border-r">Court & Stage</th>
-                      <th className="px-4 py-2.5 border-r">Client / Phone</th>
-                      <th className="px-4 py-2.5 border-r">Missed Date</th>
-                      <th className="px-4 py-2.5 border-r">Overdue</th>
-                      <th className="px-4 py-2.5 no-print text-right">Action</th>
+                      <th className="px-4 py-2.5 border-r">{isHi ? 'केस' : 'Case'}</th>
+                      <th className="px-4 py-2.5 border-r">{isHi ? 'कोर्ट व स्टेज' : 'Court & Stage'}</th>
+                      <th className="px-4 py-2.5 border-r">{isHi ? 'क्लाइंट / फ़ोन' : 'Client / Phone'}</th>
+                      <th className="px-4 py-2.5 border-r">{isHi ? 'छूटी तारीख' : 'Missed Date'}</th>
+                      <th className="px-4 py-2.5 border-r">{isHi ? 'विलंब' : 'Overdue'}</th>
+                      <th className="px-4 py-2.5 no-print text-right">{isHi ? 'कार्यवाही' : 'Action'}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#E5E7EB]">
@@ -656,7 +665,7 @@ function DashboardContent() {
                               </span>
                               {pending > 0 && (
                                 <span className="inline-block rounded-[6px] bg-[#B91C1C]/10 border border-[#B91C1C]/25 px-2 py-0.5 text-[var(--text-small)] font-semibold text-[#B91C1C] tabular-nums">
-                                  Pending {formatINR(pending)}
+                                  {isHi ? `बकाया ${formatINR(pending)}` : `Pending ${formatINR(pending)}`}
                                 </span>
                               )}
                             </div>
@@ -678,7 +687,7 @@ function DashboardContent() {
                           </td>
                           <td className="px-4 py-3 border-r border-[#E5E7EB]">
                             <span className="inline-flex items-center rounded-full bg-[#B91C1C]/10 border border-[#B91C1C]/30 text-[#B91C1C] px-2.5 py-0.5 text-[var(--text-small)] font-semibold tabular-nums whitespace-nowrap">
-                              {overdue}d overdue
+                              {isHi ? `${overdue} दिन विलंबित` : `${overdue}d overdue`}
                             </span>
                           </td>
                           <td className="px-4 py-3 no-print text-right whitespace-nowrap">
@@ -691,14 +700,14 @@ function DashboardContent() {
                                   className="inline-flex items-center gap-1 rounded-[8px] bg-[#15803D] hover:bg-[#166534] px-2.5 py-1.5 text-[var(--text-small)] font-semibold text-white transition"
                                 >
                                   <MessageCircle className="w-3.5 h-3.5" />
-                                  Msg
+                                  {isHi ? 'संदेश' : 'Msg'}
                                 </a>
                               )}
                               <Link
                                 href={`/cases/${c._id}`}
                                 className="inline-flex items-center gap-1 rounded-[8px] bg-[#1B2A4A] hover:bg-[#24375E] px-3 py-1.5 text-[var(--text-small)] font-semibold text-white transition"
                               >
-                                <span className="text-white">Open</span>
+                                <span className="text-white">{isHi ? 'खोलें' : 'Open'}</span>
                                 <ArrowRight className="w-3 h-3 text-[#C9A24B]" />
                               </Link>
                             </div>
@@ -716,13 +725,15 @@ function DashboardContent() {
       /* Cause List Body */
       loading ? (
         <div className="nl-card p-8 text-center text-[var(--text-table)] text-[#4B5563]">
-          Loading hearings for {formatDate(dateStr)}…
+          {isHi ? `${displayShortDate} की सुनवाई लोड हो रही हैं…` : `Loading hearings for ${formatDate(dateStr)}…`}
         </div>
       ) : hearings.length === 0 ? (
         <div className="nl-card p-8 sm:p-10 text-center">
           <CalendarCheck className="w-9 h-9 text-[#4B5563]/40 mx-auto mb-2" />
-          <h3 className="nl-card-title mb-4">No hearings for {formatDate(dateStr)}</h3>
-          <Link href="/cases/new" className="nl-btn-primary no-print">
+          <h3 className="nl-card-title mb-4">
+            {isHi ? `${displayShortDate} को कोई सुनवाई नहीं है` : `No hearings for ${formatDate(dateStr)}`}
+          </h3>
+          <Link href="/cases/new" className="nl-btn-primary no-print select-none">
             <Plus className="w-4 h-4 text-[#C9A24B]" /> {t('add_case')}
           </Link>
         </div>
@@ -774,18 +785,18 @@ function DashboardContent() {
                     <div className="shrink-0 text-right space-y-1 pl-2 border-l border-[#E5E8EF]">
                       <div className="leading-tight">
                         <div className="text-[10px] font-semibold uppercase tracking-wide text-[#6B7280]">
-                          Prev
+                          {isHi ? 'पिछली' : 'Prev'}
                         </div>
                         <div className="text-[12px] font-semibold text-[#374151] tabular-nums whitespace-nowrap">
-                          {shortDayMonth(getPreviousHearingDate(item))}
+                          {shortDayMonth(getPreviousHearingDate(item), isHi)}
                         </div>
                       </div>
                       <div className="leading-tight">
                         <div className="text-[10px] font-semibold uppercase tracking-wide text-[#2563EB]">
-                          Next
+                          {isHi ? 'अगली' : 'Next'}
                         </div>
                         <div className="text-[12px] font-semibold text-[#1B2A4A] tabular-nums whitespace-nowrap">
-                          {shortDayMonth(item.nextHearingDate)}
+                          {shortDayMonth(item.nextHearingDate, isHi)}
                         </div>
                       </div>
                     </div>
@@ -843,7 +854,7 @@ function DashboardContent() {
                 <div className="bg-[#F3F5FA] border-b border-[#E5E7EB] border-l-[4px] border-l-[#1B2A4A] px-4 py-2.5 flex items-center justify-between">
                   <h2 className="nl-section-heading truncate">{courtName}</h2>
                   <span className="rounded-full bg-[#2563EB]/10 border border-[#2563EB]/25 px-2.5 py-0.5 text-[var(--text-small)] font-semibold text-[#2563EB] shrink-0 ml-2 tabular-nums">
-                    {items.length} matter{items.length > 1 ? 's' : ''}
+                    {isHi ? `${items.length} मामले` : `${items.length} matter${items.length > 1 ? 's' : ''}`}
                   </span>
                 </div>
                 <div className="overflow-x-auto">
@@ -851,11 +862,11 @@ function DashboardContent() {
                   <thead>
                     <tr>
                       <th className="px-3 py-2.5 w-10 border-r text-center">#</th>
-                      <th className="px-3 py-2.5 border-r">Case & Parties</th>
-                      <th className="px-3 py-2.5 border-r">Bench / Judge</th>
-                      <th className="px-3 py-2.5 border-r">Stage / Fee</th>
-                      <th className="px-3 py-2.5 border-r">Client / Phone</th>
-                      <th className="px-3 py-2.5 no-print text-right">Action</th>
+                      <th className="px-3 py-2.5 border-r">{isHi ? 'केस व पक्षकार' : 'Case & Parties'}</th>
+                      <th className="px-3 py-2.5 border-r">{isHi ? 'बेंच / न्यायाधीश' : 'Bench / Judge'}</th>
+                      <th className="px-3 py-2.5 border-r">{isHi ? 'स्टेज / फीस' : 'Stage / Fee'}</th>
+                      <th className="px-3 py-2.5 border-r">{isHi ? 'क्लाइंट / फ़ोन' : 'Client / Phone'}</th>
+                      <th className="px-3 py-2.5 no-print text-right">{isHi ? 'कार्यवाही' : 'Action'}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#E5E7EB]">
@@ -921,11 +932,11 @@ function DashboardContent() {
                               </span>
                               {pending > 0 ? (
                                 <span className="inline-block rounded-[6px] bg-[#B91C1C]/10 border border-[#B91C1C]/25 px-2 py-0.5 text-[var(--text-small)] font-semibold text-[#B91C1C] tabular-nums">
-                                  Pending {formatINR(pending)}
+                                  {isHi ? `बकाया ${formatINR(pending)}` : `Pending ${formatINR(pending)}`}
                                 </span>
                               ) : (
                                 <span className="text-[var(--text-small)] font-semibold text-[#15803D]">
-                                  Fee Clear
+                                  {isHi ? 'फीस जमा' : 'Fee Clear'}
                                 </span>
                               )}
                             </div>
@@ -955,14 +966,14 @@ function DashboardContent() {
                                   title="Send WhatsApp update"
                                 >
                                   <MessageCircle className="w-3.5 h-3.5" />
-                                  Msg
+                                  {isHi ? 'संदेश' : 'Msg'}
                                 </a>
                               )}
                               <Link
                                 href={`/cases/${item._id}`}
                                 className="inline-flex items-center gap-1 rounded-[8px] bg-[#1B2A4A] hover:bg-[#24375E] px-3 py-1.5 text-[var(--text-small)] font-semibold text-white transition"
                               >
-                                Open
+                                {isHi ? 'खोलें' : 'Open'}
                                 <ArrowRight className="w-3 h-3 text-[#C9A24B]" />
                               </Link>
                             </div>

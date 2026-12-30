@@ -76,9 +76,12 @@ function publicUser(u) {
     createdAt: u.createdAt || null,
     subscription: {
       plan: subInfo.plan,
+      planLabel: subInfo.planLabel,
+      amountPaid: subInfo.amountPaid,
       startDate: subInfo.startDate,
       endDate: subInfo.endDate,
-      notes: subInfo.notes
+      notes: subInfo.notes,
+      totalDays: subInfo.totalDays
     },
     subscriptionState: subInfo.state,
     daysRemaining: subInfo.daysRemaining,
@@ -283,7 +286,7 @@ router.post('/register', async (req, res, next) => {
     }
 
     const now = new Date();
-    const trialEnd = new Date(now.getTime() + 14 * 24 * 60 * 60 * 1000);
+    const trialEnd = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
     const isAdmin = isAdminEmail(cleanEmail);
     const passwordHash = await bcrypt.hash(password, 10);
     const user = await User.create({
@@ -295,8 +298,8 @@ router.post('/register', async (req, res, next) => {
       accountStatus: 'active',
       lastLoginAt: now,
       subscription: isAdmin
-        ? { plan: 'lifetime', startDate: now, endDate: null, notes: 'Platform Admin' }
-        : { plan: 'trial', startDate: now, endDate: trialEnd, notes: '14-day free trial' },
+        ? { plan: 'lifetime', planLabel: 'Platform Admin', amountPaid: 0, startDate: now, endDate: null, notes: 'Platform Admin' }
+        : { plan: 'trial', planLabel: '1-Month Free Trial', amountPaid: 0, startDate: now, endDate: trialEnd, notes: '1-month free trial (first 200 launch offer)' },
       barCouncilNo: (barCouncilNo || '').trim(),
       phone: cleanPhone,
       chamberAddress: (chamberAddress || '').trim()

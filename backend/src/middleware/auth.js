@@ -20,42 +20,68 @@ function isAdminUser(user) {
 function computeSubscriptionInfo(user) {
   const sub = user?.subscription || {};
   const plan = sub.plan || 'lifetime';
+  const planLabel = typeof sub.planLabel === 'string' ? sub.planLabel.trim() : '';
+  const amountPaid = Number.isFinite(Number(sub.amountPaid)) ? Math.max(0, Number(sub.amountPaid)) : 0;
   const startDate = sub.startDate ? new Date(sub.startDate) : null;
   const endDate = sub.endDate ? new Date(sub.endDate) : null;
 
   if (isAdminUser(user) || plan === 'lifetime' || !endDate || Number.isNaN(endDate.getTime())) {
     return {
       plan: isAdminUser(user) ? 'lifetime' : plan,
+      planLabel: isAdminUser(user) ? planLabel || 'Platform Admin' : planLabel,
+      amountPaid,
       startDate,
       endDate: isAdminUser(user) || plan === 'lifetime' ? null : endDate,
       notes: sub.notes || '',
       state: 'lifetime',
-      daysRemaining: null
+      daysRemaining: null,
+      totalDays: null
     };
   }
 
   const todayStart = new Date();
   todayStart.setHours(0, 0, 0, 0);
+  const endDateStart = new Date(endDate);
+  endDateStart.setHours(0, 0, 0, 0);
   const endDay = new Date(endDate);
   endDay.setHours(23, 59, 59, 999);
 
-  const msLeft = endDay.getTime() - Date.now();
-  const daysRemaining = Math.ceil(msLeft / (1000 * 60 * 60 * 24));
+  let totalDays = null;
+  if (startDate && !Number.isNaN(startDate.getTime())) {
+    const startDay = new Date(startDate);
+    startDay.setHours(0, 0, 0, 0);
+    totalDays = Math.max(
+      1,
+      Math.round((endDateStart.getTime() - startDay.getTime()) / (1000 * 60 * 60 * 24))
+    );
+  }
+
+  // Calendar-day difference: 0 = expires today, 1..3 = next 3 days, <0 = expired
+  const daysRemaining = Math.round(
+    (endDateStart.getTime() - todayStart.getTime()) / (1000 * 60 * 60 * 24)
+  );
 
   let state = 'active';
-  if (endDay < todayStart) {
+  if (daysRemaining < 0 || endDay < todayStart) {
     state = 'expired';
+  } else if (daysRemaining === 0) {
+    state = 'expires_today';
+  } else if (daysRemaining <= 3) {
+    state = 'expiring_3d';
   } else if (daysRemaining <= 7) {
     state = 'expiring_soon';
   }
 
   return {
     plan,
+    planLabel,
+    amountPaid,
     startDate,
     endDate,
     notes: sub.notes || '',
     state,
-    daysRemaining: state === 'expired' ? Math.min(0, daysRemaining) : Math.max(0, daysRemaining)
+    daysRemaining,
+    totalDays
   };
 }
 

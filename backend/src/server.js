@@ -3,6 +3,7 @@ const express = require('express');
 const cors = require('cors');
 const mongoose = require('mongoose');
 const connectDB = require('./config/db');
+const User = require('./models/User');
 
 const authRoutes = require('./routes/auth');
 const passkeyRoutes = require('./routes/passkey');
@@ -87,6 +88,24 @@ app.get('/api/health', async (_req, res) => {
     res.status(200).json(healthPayload());
   } catch (err) {
     res.status(503).json({ ...healthPayload(), status: 'degraded', error: err.message });
+  }
+});
+
+// Public non-sensitive landing stats (ONLY total user count vs 200-user free launch cap)
+const FREE_TRIAL_LIMIT = 200;
+app.get('/api/public/stats', async (_req, res) => {
+  try {
+    await connectDB();
+    const totalUsers = await User.countDocuments({});
+    const freeSlotsLeft = Math.max(0, FREE_TRIAL_LIMIT - totalUsers);
+    res.status(200).json({
+      totalUsers,
+      freeTrialLimit: FREE_TRIAL_LIMIT,
+      freeSlotsLeft,
+      freeTrialOpen: freeSlotsLeft > 0
+    });
+  } catch (err) {
+    res.status(503).json({ message: 'Stats temporarily unavailable' });
   }
 });
 

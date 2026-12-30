@@ -15,12 +15,23 @@ export interface UserProfile {
   createdAt?: string | null;
   lastLoginAt?: string | null;
   subscription?: {
-    plan: 'trial' | 'monthly' | 'quarterly' | 'yearly' | 'lifetime' | 'custom';
+    plan:
+      | 'trial'
+      | 'monthly'
+      | 'bimonthly'
+      | 'quarterly'
+      | 'halfyearly'
+      | 'yearly'
+      | 'lifetime'
+      | 'custom';
+    planLabel?: string;
+    amountPaid?: number;
     startDate: string | null;
     endDate: string | null;
     notes: string;
+    totalDays?: number | null;
   };
-  subscriptionState?: 'lifetime' | 'active' | 'expiring_soon' | 'expired';
+  subscriptionState?: 'lifetime' | 'active' | 'expires_today' | 'expiring_3d' | 'expiring_soon' | 'expired';
   daysRemaining?: number | null;
   courts: string[];
   caseTypes: string[];
@@ -76,7 +87,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
 
     try {
-      const data = await apiFetch<{ user: UserProfile }>('/auth/me');
+      const data = await apiFetch<{ user: UserProfile }>('/auth/me', { cache: 'no-store' });
       setUser(data.user);
     } catch {
       clearToken();

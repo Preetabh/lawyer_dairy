@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useRef } from 'react';
 import Link from '@/lib/link';
 import { AppShell } from '@/components/AppShell';
 import { BrandLogo } from '@/components/BrandLogo';
@@ -30,7 +30,11 @@ import {
   Eye,
   EyeOff,
   Loader2,
-  LogOut
+  LogOut,
+  TrendingUp,
+  Activity,
+  MessageCircle,
+  CalendarClock
 } from 'lucide-react';
 
 interface AdminStats {
@@ -39,9 +43,14 @@ interface AdminStats {
   activeAccounts: number;
   suspendedAccounts: number;
   activeSubscriptions: number;
+  expiresToday: number;
+  expiring3Days: number;
   expiringSoon: number;
   expiredSubscriptions: number;
   lifetimeUsers: number;
+  loginsToday: number;
+  loginsLast7Days: number;
+  loginsThisMonth: number;
   totalCases: number;
   activeCases: number;
   disposedCases: number;
@@ -50,6 +59,26 @@ interface AdminStats {
   totalReminders: number;
   totalAgreedFees: number;
   totalCollectedFees: number;
+}
+
+interface MonthlyPoint {
+  key: string;
+  label: string;
+  signups: number;
+  activeLogins: number;
+  casesAdded: number;
+  feesCollected: number;
+}
+
+interface PlanBreakdown {
+  trial: number;
+  monthly: number;
+  bimonthly: number;
+  quarterly: number;
+  halfyearly: number;
+  yearly: number;
+  lifetime: number;
+  custom: number;
 }
 
 interface AdminUserRow {
@@ -66,12 +95,29 @@ interface AdminUserRow {
   createdAt: string | null;
   lastLoginAt: string | null;
   subscription: {
-    plan: 'trial' | 'monthly' | 'quarterly' | 'yearly' | 'lifetime' | 'custom';
+    plan:
+      | 'trial'
+      | 'monthly'
+      | 'bimonthly'
+      | 'quarterly'
+      | 'halfyearly'
+      | 'yearly'
+      | 'lifetime'
+      | 'custom';
+    planLabel?: string;
+    amountPaid?: number;
     startDate: string | null;
     endDate: string | null;
     notes: string;
+    totalDays?: number | null;
   };
-  subscriptionState: 'lifetime' | 'active' | 'expiring_soon' | 'expired';
+  subscriptionState:
+    | 'lifetime'
+    | 'active'
+    | 'expires_today'
+    | 'expiring_3d'
+    | 'expiring_soon'
+    | 'expired';
   daysRemaining: number | null;
   counts: {
     casesTotal: number;
@@ -99,12 +145,36 @@ interface RecentCaseMeta {
 }
 
 const PLAN_LABELS: Record<string, string> = {
-  trial: 'Trial',
-  monthly: 'Monthly',
-  quarterly: 'Quarterly',
-  yearly: 'Yearly',
+  trial: 'Free Trial',
+  monthly: '1 Month',
+  bimonthly: '2 Months',
+  quarterly: '3 Months',
+  halfyearly: '6 Months',
+  yearly: '1 Year',
   lifetime: 'Lifetime',
   custom: 'Custom'
+};
+
+const PLAN_DEFAULT_PRICES: Record<string, number> = {
+  trial: 0,
+  monthly: 79,
+  bimonthly: 149,
+  quarterly: 219,
+  halfyearly: 399,
+  yearly: 699,
+  lifetime: 0,
+  custom: 0
+};
+
+const PLAN_COLORS: Record<string, string> = {
+  trial: '#D97706',
+  monthly: '#2563EB',
+  bimonthly: '#1D4ED8',
+  quarterly: '#1B2A4A',
+  halfyearly: '#0F766E',
+  yearly: '#15803D',
+  lifetime: '#15803D',
+  custom: '#4B5563'
 };
 
 function formatBytes(bytes: number): string {
@@ -113,11 +183,49 @@ function formatBytes(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
+function compactINR(n: number): string {
+  if (!n) return '₹0';
+  if (n >= 10000000) return `₹${(n / 10000000).toFixed(1)}Cr`;
+  if (n >= 100000) return `₹${(n / 100000).toFixed(1)}L`;
+  if (n >= 1000) return `₹${(n / 1000).toFixed(1)}K`;
+  return `₹${n}`;
+}
+
+function relativeTime(iso?: string | null): string {
+  if (!iso) return 'Never';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '—';
+  const diffMin = Math.round((Date.now() - d.getTime()) / 60000);
+  if (diffMin < 1) return 'Just now';
+  if (diffMin < 60) return `${diffMin}m ago`;
+  const diffHr = Math.round(diffMin / 60);
+  if (diffHr < 24) return `${diffHr}h ago`;
+  const diffDay = Math.round(diffHr / 24);
+  if (diffDay === 1) return 'Yesterday';
+  if (diffDay < 30) return `${diffDay}d ago`;
+  return formatDate(iso);
+}
+
 function addDaysIso(baseIso: string, days: number): string {
   const base = baseIso ? new Date(`${baseIso}T00:00:00`) : new Date();
   const safeBase = Number.isNaN(base.getTime()) || base < new Date() ? new Date() : base;
   safeBase.setDate(safeBase.getDate() + days);
   return toInputDate(safeBase.toISOString());
+}
+
+function renewalWhatsAppUrl(u: AdminUserRow): string | null {
+  const digits = (u.phone || '').replace(/\D/g, '');
+  if (digits.length < 10) return null;
+  const fullPhone = digits.length === 10 ? `91${digits}` : digits;
+  const expText = u.subscription.endDate ? formatDate(u.subscription.endDate) : 'soon';
+  const statusLine =
+    u.subscriptionState === 'expires_today'
+      ? `expires TODAY (${expText})`
+      : u.subscriptionState === 'expired'
+      ? `expired on ${expText}`
+      : `is expiring in ${u.daysRemaining ?? 0} day(s) on ${expText}`;
+  const msg = `Namaste ${u.name},\n\nThis is a friendly reminder from CourtRegister by DigentTech. Your ${PLAN_LABELS[u.subscription.plan] || ''} subscription ${statusLine}.\n\nPlease reply here to renew and keep uninterrupted access to your cases, cause list & documents.\n\n— CourtRegister by DigentTech`;
+  return `https://wa.me/${fullPhone}?text=${encodeURIComponent(msg)}`;
 }
 
 function subBadgeStyle(u: AdminUserRow): { label: string; cls: string; dot: string; ring: string } {
@@ -137,10 +245,25 @@ function subBadgeStyle(u: AdminUserRow): { label: string; cls: string; dot: stri
       ring: '#B91C1C'
     };
   }
-  if (u.subscriptionState === 'expiring_soon') {
-    const left = u.daysRemaining ?? 0;
+  if (u.subscriptionState === 'expires_today') {
     return {
-      label: left <= 0 ? 'Expires today' : `${left}d left`,
+      label: 'Expires Today',
+      cls: 'bg-[#B91C1C]/10 border-[#B91C1C]/35 text-[#B91C1C]',
+      dot: '#B91C1C',
+      ring: '#B91C1C'
+    };
+  }
+  if (u.subscriptionState === 'expiring_3d') {
+    return {
+      label: `${u.daysRemaining ?? 1}d left`,
+      cls: 'bg-[#D97706]/10 border-[#D97706]/35 text-[#D97706]',
+      dot: '#D97706',
+      ring: '#D97706'
+    };
+  }
+  if (u.subscriptionState === 'expiring_soon') {
+    return {
+      label: `${u.daysRemaining ?? 0}d left`,
       cls: 'bg-[#D97706]/10 border-[#D97706]/30 text-[#D97706]',
       dot: '#D97706',
       ring: '#D97706'
@@ -162,9 +285,138 @@ function subBadgeStyle(u: AdminUserRow): { label: string; cls: string; dot: stri
   };
 }
 
+function userInitials(name: string): string {
+  return (name || 'A')
+    .replace(/^Adv\.?\s*/i, '')
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((s) => s[0]?.toUpperCase() || '')
+    .join('');
+}
+
+function MonthlyGroupedChart({ data }: { data: MonthlyPoint[] }) {
+  const maxVal = Math.max(1, ...data.flatMap((d) => [d.signups, d.casesAdded]));
+  return (
+    <div className="space-y-2">
+      <div className="flex items-center justify-between gap-2">
+        <div className="min-w-0">
+          <h3 className="text-[13.5px] font-semibold text-[#1B2A4A] leading-tight">
+            Monthly Growth (6M)
+          </h3>
+          <p className="text-[11.5px] text-[#4B5563]">Signups vs cases</p>
+        </div>
+        <div className="flex items-center gap-2.5 text-[11.5px] text-[#4B5563] shrink-0">
+          <span className="inline-flex items-center gap-1">
+            <span className="w-2 h-2 rounded-full bg-[#1B2A4A]" /> Signups
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <span className="w-2 h-2 rounded-full bg-[#2563EB]" /> Cases
+          </span>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-6 gap-2 items-end h-[112px] pt-4 pb-1 px-1 border-b border-[#E5E8EF]">
+        {data.map((m) => {
+          const sPct = m.signups > 0 ? Math.max(12, Math.round((m.signups / maxVal) * 100)) : 5;
+          const cPct =
+            m.casesAdded > 0 ? Math.max(12, Math.round((m.casesAdded / maxVal) * 100)) : 5;
+          return (
+            <div key={m.key} className="flex flex-col items-center justify-end h-full gap-0.5 min-w-0">
+              <div className="w-full flex items-end justify-center gap-1 h-full">
+                <div className="flex flex-col items-center justify-end h-full flex-1 max-w-[16px]">
+                  <span className="text-[11px] font-semibold text-[#1B2A4A] tabular-nums mb-0.5 leading-none">
+                    {m.signups > 0 ? m.signups : ''}
+                  </span>
+                  <div
+                    title={`${m.label}: ${m.signups} signup(s)`}
+                    className={`w-full rounded-t-[4px] transition-all duration-300 ${
+                      m.signups > 0 ? 'bg-[#1B2A4A]' : 'bg-[#E5E8EF]'
+                    }`}
+                    style={{ height: `${sPct}%` }}
+                  />
+                </div>
+                <div className="flex flex-col items-center justify-end h-full flex-1 max-w-[16px]">
+                  <span className="text-[11px] font-semibold text-[#2563EB] tabular-nums mb-0.5 leading-none">
+                    {m.casesAdded > 0 ? m.casesAdded : ''}
+                  </span>
+                  <div
+                    title={`${m.label}: ${m.casesAdded} case(s)`}
+                    className={`w-full rounded-t-[4px] transition-all duration-300 ${
+                      m.casesAdded > 0 ? 'bg-[#2563EB]' : 'bg-[#E5E8EF]'
+                    }`}
+                    style={{ height: `${cPct}%` }}
+                  />
+                </div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      <div className="grid grid-cols-6 gap-2 text-center">
+        {data.map((m) => (
+          <div key={m.key} className="text-[11.5px] font-semibold text-[#4B5563] tabular-nums">
+            {m.label}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function MonthlyLoginsAndFeesChart({ data }: { data: MonthlyPoint[] }) {
+  const maxFee = Math.max(1, ...data.map((d) => d.feesCollected));
+  return (
+    <div className="space-y-2">
+      <div className="flex items-center justify-between gap-2">
+        <div className="min-w-0">
+          <h3 className="text-[13.5px] font-semibold text-[#1B2A4A] leading-tight">
+            Revenue &amp; Logins
+          </h3>
+          <p className="text-[11.5px] text-[#4B5563]">Monthly fees &amp; active users</p>
+        </div>
+        <div className="flex items-center gap-2.5 text-[11.5px] text-[#4B5563] shrink-0">
+          <span className="inline-flex items-center gap-1">
+            <span className="w-2 h-2 rounded-full bg-[#15803D]" /> Fees
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <span className="w-2 h-2 rounded-full bg-[#D97706]" /> Logins
+          </span>
+        </div>
+      </div>
+
+      <div className="space-y-1.5 pt-0.5">
+        {data.map((m) => {
+          const pct = m.feesCollected > 0 ? Math.max(6, Math.round((m.feesCollected / maxFee) * 100)) : 2;
+          return (
+            <div key={m.key} className="grid grid-cols-[2.2rem_1fr_auto] items-center gap-2">
+              <span className="text-[11.5px] font-semibold text-[#4B5563]">{m.label}</span>
+              <div className="h-2 rounded-full bg-[#F3F5FA] overflow-hidden border border-[#E5E8EF]">
+                <div
+                  className={`h-full rounded-full transition-all duration-300 ${
+                    m.feesCollected > 0 ? 'bg-gradient-to-r from-[#15803D] to-[#22C55E]' : 'bg-[#E5E8EF]'
+                  }`}
+                  style={{ width: `${pct}%` }}
+                />
+              </div>
+              <div className="flex items-center gap-1.5 text-[11.5px] tabular-nums whitespace-nowrap">
+                <span className="font-semibold text-[#15803D]">{compactINR(m.feesCollected)}</span>
+                <span className="rounded-full bg-[#D97706]/10 border border-[#D97706]/25 text-[#D97706] px-1.5 py-0.5 font-semibold leading-none">
+                  {m.activeLogins}
+                </span>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 export default function AdminView() {
   const { user, loading: authLoading, login, logout } = useAuth();
   const isAdmin = user?.role === 'admin';
+  const directoryRef = useRef<HTMLDivElement>(null);
 
   // Inline Admin login state (so /admin never bounces away to /login)
   const [adminEmail, setAdminEmail] = useState('');
@@ -174,6 +426,21 @@ export default function AdminView() {
   const [loginBusy, setLoginBusy] = useState(false);
 
   const [stats, setStats] = useState<AdminStats | null>(null);
+  const [monthlyTrends, setMonthlyTrends] = useState<MonthlyPoint[]>([]);
+  const [planBreakdown, setPlanBreakdown] = useState<PlanBreakdown>({
+    trial: 0,
+    monthly: 0,
+    bimonthly: 0,
+    quarterly: 0,
+    halfyearly: 0,
+    yearly: 0,
+    lifetime: 0,
+    custom: 0
+  });
+  const [expiringTodayList, setExpiringTodayList] = useState<AdminUserRow[]>([]);
+  const [expiring3DaysList, setExpiring3DaysList] = useState<AdminUserRow[]>([]);
+  const [recentLogins, setRecentLogins] = useState<AdminUserRow[]>([]);
+
   const [users, setUsers] = useState<AdminUserRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -187,6 +454,8 @@ export default function AdminView() {
   const [modalTab, setModalTab] = useState<'validity' | 'usage' | 'account'>('validity');
   const [subForm, setSubForm] = useState({
     plan: 'monthly',
+    planLabel: '',
+    amountPaid: '79',
     startDate: '',
     endDate: '',
     notes: ''
@@ -212,12 +481,35 @@ export default function AdminView() {
       if (query.trim()) params.set('q', query.trim());
       if (filterKey && filterKey !== 'all') params.set('filter', filterKey);
       const [ov, us] = await Promise.all([
-        apiFetch<{ stats: AdminStats }>('/admin/overview', { cache: 'no-store' }),
+        apiFetch<{
+          stats: AdminStats;
+          monthlyTrends: MonthlyPoint[];
+          planBreakdown: PlanBreakdown;
+          expiringTodayList: AdminUserRow[];
+          expiring3DaysList: AdminUserRow[];
+          recentLogins: AdminUserRow[];
+        }>('/admin/overview', { cache: 'no-store' }),
         apiFetch<{ users: AdminUserRow[] }>(`/admin/users?${params.toString()}`, {
           cache: 'no-store'
         })
       ]);
       setStats(ov.stats);
+      setMonthlyTrends(ov.monthlyTrends || []);
+      setPlanBreakdown(
+        ov.planBreakdown || {
+          trial: 0,
+          monthly: 0,
+          bimonthly: 0,
+          quarterly: 0,
+          halfyearly: 0,
+          yearly: 0,
+          lifetime: 0,
+          custom: 0
+        }
+      );
+      setExpiringTodayList(ov.expiringTodayList || []);
+      setExpiring3DaysList(ov.expiring3DaysList || []);
+      setRecentLogins(ov.recentLogins || []);
       setUsers(us.users);
     } catch (err: any) {
       setError(err.message || 'Could not load admin portal');
@@ -233,13 +525,23 @@ export default function AdminView() {
     return () => clearTimeout(t);
   }, [loadAdmin]);
 
-  const openManage = async (row: AdminUserRow) => {
+  const jumpToFilter = (key: string) => {
+    setFilterKey(key);
+    directoryRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  const openManage = async (row: AdminUserRow, tab: 'validity' | 'usage' | 'account' = 'validity') => {
     setSelected(row);
-    setModalTab('validity');
+    setModalTab(tab);
     setRecentCases([]);
     setTempPassword('');
     setSubForm({
       plan: row.subscription.plan || 'trial',
+      planLabel: row.subscription.planLabel || '',
+      amountPaid:
+        row.subscription.amountPaid !== undefined && row.subscription.amountPaid !== null
+          ? String(row.subscription.amountPaid)
+          : String(PLAN_DEFAULT_PRICES[row.subscription.plan] ?? 0),
       startDate: row.subscription.startDate
         ? toInputDate(row.subscription.startDate)
         : toInputDate(new Date().toISOString()),
@@ -281,6 +583,8 @@ export default function AdminView() {
           method: 'PATCH',
           body: JSON.stringify({
             plan: subForm.plan,
+            planLabel: subForm.planLabel.trim(),
+            amountPaid: subForm.amountPaid === '' ? 0 : Math.max(0, Number(subForm.amountPaid) || 0),
             startDate: subForm.startDate || null,
             endDate: subForm.plan === 'lifetime' ? null : subForm.endDate || null,
             notes: subForm.notes
@@ -387,6 +691,27 @@ export default function AdminView() {
     }
   };
 
+  const handleAdminLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoginErr('');
+    if (!adminEmail.trim() || !adminPassword) {
+      setLoginErr('Please enter admin email and password.');
+      return;
+    }
+    setLoginBusy(true);
+    try {
+      const signedIn = await login(adminEmail.trim(), adminPassword);
+      setAdminPassword('');
+      if (signedIn?.role !== 'admin') {
+        setLoginErr('This account does not have Admin permissions.');
+      }
+    } catch (err: any) {
+      setLoginErr(err.message || 'Sign in failed.');
+    } finally {
+      setLoginBusy(false);
+    }
+  };
+
   const adminTopBar = searchOpen ? (
     <div className="flex items-center gap-1.5 w-full min-w-0 animate-nl-expand">
       <button
@@ -434,10 +759,10 @@ export default function AdminView() {
         </Link>
         <div className="min-w-0 leading-tight">
           <h1 className="text-[var(--text-heading)] font-semibold text-white truncate leading-tight">
-            Admin Portal
+            Admin Console
           </h1>
           <p className="text-[var(--text-small)] text-[#C9A24B] tabular-nums truncate leading-tight">
-            {stats ? `${stats.totalUsers} account${stats.totalUsers === 1 ? '' : 's'}` : 'Management'}
+            {stats ? `${stats.totalUsers} advocates · ${stats.loginsToday} active today` : 'Command Center'}
           </p>
         </div>
       </div>
@@ -469,27 +794,6 @@ export default function AdminView() {
     </div>
   );
 
-  const handleAdminLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setLoginErr('');
-    if (!adminEmail.trim() || !adminPassword) {
-      setLoginErr('Please enter admin email and password.');
-      return;
-    }
-    setLoginBusy(true);
-    try {
-      const signedIn = await login(adminEmail.trim(), adminPassword);
-      setAdminPassword('');
-      if (signedIn?.role !== 'admin') {
-        setLoginErr('This account does not have Admin permissions.');
-      }
-    } catch (err: any) {
-      setLoginErr(err.message || 'Sign in failed.');
-    } finally {
-      setLoginBusy(false);
-    }
-  };
-
   if (authLoading && !user) {
     return (
       <div className="min-h-[100dvh] bg-[#F2F4F8] flex flex-col items-center justify-center p-6">
@@ -499,7 +803,7 @@ export default function AdminView() {
         <div className="rounded-[12px] border border-[#E5E7EB] bg-white p-1 shadow-sm mb-3">
           <BrandLogo size={40} />
         </div>
-        <div className="text-[var(--text-table)] text-[#4B5563]">Opening Admin Portal…</div>
+        <div className="text-[var(--text-table)] text-[#4B5563]">Opening Admin Console…</div>
       </div>
     );
   }
@@ -507,28 +811,28 @@ export default function AdminView() {
   if (!user) {
     return (
       <div className="min-h-[100dvh] bg-[#F2F4F8] flex items-start justify-center p-4 pt-8 sm:pt-14">
-        <div className="w-full max-w-[400px] animate-nl-page-enter">
+        <div className="w-full max-w-[390px] animate-nl-page-enter">
           <div className="flex items-center justify-center gap-3 mb-4">
             <div className="rounded-[12px] border border-[#E5E7EB] shadow-sm bg-white p-0.5 shrink-0">
-              <BrandLogo size={38} />
+              <BrandLogo size={36} />
             </div>
             <div className="text-left leading-tight">
               <h1 className="nl-brand-title text-[#1B2A4A]">CourtRegister</h1>
               <p className="text-[var(--text-small)] text-[#4B5563]">
-                Admin Portal · by DigentTech
+                Admin Console · by DigentTech
               </p>
             </div>
           </div>
 
-          <div className="bg-white border border-[#E5E8EF] rounded-[20px] shadow-[0_8px_28px_rgba(27,42,74,0.08)] p-5 sm:p-6">
-            <div className="flex items-center gap-2 mb-4">
+          <div className="bg-white border border-[#E5E8EF] rounded-[20px] shadow-[0_8px_28px_rgba(27,42,74,0.08)] p-5">
+            <div className="flex items-center gap-2.5 mb-4">
               <span className="w-9 h-9 rounded-full bg-[#1B2A4A] text-[#C9A24B] flex items-center justify-center shrink-0">
                 <ShieldCheck className="w-5 h-5" />
               </span>
               <div>
                 <h2 className="nl-section-heading leading-tight">Admin Sign In</h2>
                 <p className="text-[var(--text-small)] text-[#4B5563]">
-                  Manage advocate accounts & validity
+                  Analytics, renewals &amp; account control
                 </p>
               </div>
             </div>
@@ -543,7 +847,7 @@ export default function AdminView() {
               </div>
             )}
 
-            <form onSubmit={handleAdminLogin} noValidate className="space-y-3.5">
+            <form onSubmit={handleAdminLogin} noValidate className="space-y-3">
               <div>
                 <label className="nl-label" htmlFor="admin-email">
                   Admin Email
@@ -595,7 +899,7 @@ export default function AdminView() {
                     <span>Signing in…</span>
                   </>
                 ) : (
-                  <span>Sign in to Admin Portal</span>
+                  <span>Sign in to Admin Console</span>
                 )}
               </button>
             </form>
@@ -624,11 +928,7 @@ export default function AdminView() {
             Admin account to manage users &amp; subscriptions.
           </p>
           <div className="flex flex-col sm:flex-row items-center justify-center gap-2">
-            <button
-              type="button"
-              onClick={() => logout()}
-              className="nl-btn-primary w-full sm:w-auto"
-            >
+            <button type="button" onClick={() => logout()} className="nl-btn-primary w-full sm:w-auto">
               <LogOut className="w-4 h-4 text-[#C9A24B]" />
               <span>Sign out &amp; use Admin login</span>
             </button>
@@ -641,6 +941,11 @@ export default function AdminView() {
     );
   }
 
+  const totalPlanUsers = Math.max(
+    1,
+    Object.values(planBreakdown).reduce((a, b) => a + b, 0)
+  );
+
   return (
     <AppShell topBarContent={adminTopBar}>
       {error && (
@@ -650,34 +955,96 @@ export default function AdminView() {
         </div>
       )}
 
-      {/* Summary KPI Grid */}
+      {/* Sleek Compact Command Header Strip */}
       {stats && (
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 mb-3.5">
+        <section className="nl-hero-card !rounded-[14px] px-3.5 py-2.5 mb-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <h2 className="text-[15px] font-semibold text-white leading-tight">
+                  Command Center
+                </h2>
+                <span className="text-[11px] font-semibold text-[#C9A24B] bg-white/10 border border-white/15 px-2 py-0.5 rounded-full">
+                  by DigentTech
+                </span>
+              </div>
+              <p className="text-[12px] text-white/80 mt-0.5 tabular-nums truncate">
+                {stats.totalUsers} advocates · {stats.totalClients} clients · {stats.totalCases}{' '}
+                cases ({stats.activeCases} active) · {compactINR(stats.totalCollectedFees)} fees
+              </p>
+            </div>
+
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => jumpToFilter('today')}
+                className={`inline-flex items-center gap-1.5 !min-h-[34px] px-3 rounded-full border text-[11.5px] font-semibold transition tabular-nums ${
+                  stats.expiresToday > 0
+                    ? 'bg-[#B91C1C] border-[#F87171]/60 text-white hover:bg-[#991B1B]'
+                    : 'bg-white/10 border-white/20 text-white/90 hover:bg-white/15'
+                }`}
+              >
+                <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                <span>Today: {stats.expiresToday}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => jumpToFilter('3days')}
+                className={`inline-flex items-center gap-1.5 !min-h-[34px] px-3 rounded-full border text-[11.5px] font-semibold transition tabular-nums ${
+                  stats.expiring3Days > 0
+                    ? 'bg-[#D97706] border-[#FBBF24]/60 text-white hover:bg-[#B45309]'
+                    : 'bg-white/10 border-white/20 text-white/90 hover:bg-white/15'
+                }`}
+              >
+                <CalendarClock className="w-3.5 h-3.5 shrink-0" />
+                <span>3 Days: {stats.expiring3Days}</span>
+              </button>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* Compact 6-KPI Grid */}
+      {stats && (
+        <section className="grid grid-cols-3 lg:grid-cols-6 gap-2 mb-2.5">
           {[
             {
-              label: 'Accounts',
+              label: 'Advocates',
               val: stats.totalUsers,
+              sub: `${stats.adminCount} admin`,
               accent: 'border-t-[#1B2A4A]',
               color: 'text-[#1B2A4A]',
               key: 'all'
             },
             {
-              label: 'Active',
+              label: 'Active Plans',
               val: stats.activeSubscriptions,
+              sub: `${stats.lifetimeUsers} lifetime`,
               accent: 'border-t-[#15803D]',
               color: 'text-[#15803D]',
               key: 'active'
             },
             {
-              label: 'Expiring ≤7d',
-              val: stats.expiringSoon,
+              label: 'Today',
+              val: stats.expiresToday,
+              sub: 'Expiring',
+              accent: 'border-t-[#B91C1C]',
+              color: 'text-[#B91C1C]',
+              key: 'today'
+            },
+            {
+              label: 'Next 3 Days',
+              val: stats.expiring3Days,
+              sub: 'Follow up',
               accent: 'border-t-[#D97706]',
               color: 'text-[#D97706]',
-              key: 'expiring'
+              key: '3days'
             },
             {
               label: 'Expired',
               val: stats.expiredSubscriptions,
+              sub: 'Locked',
               accent: 'border-t-[#B91C1C]',
               color: 'text-[#B91C1C]',
               key: 'expired'
@@ -685,237 +1052,464 @@ export default function AdminView() {
             {
               label: 'Suspended',
               val: stats.suspendedAccounts,
-              accent: 'border-t-[#B91C1C]',
-              color: 'text-[#B91C1C]',
+              sub: 'Blocked',
+              accent: 'border-t-[#4B5563]',
+              color: 'text-[#4B5563]',
               key: 'suspended'
-            },
-            {
-              label: 'All Clients',
-              val: stats.totalClients,
-              accent: 'border-t-[#2563EB]',
-              color: 'text-[#2563EB]',
-              key: 'all'
             }
           ].map((tile) => (
             <button
               key={tile.label}
               type="button"
-              onClick={() => setFilterKey(tile.key)}
-              className={`bg-white border border-[#E5E8EF] border-t-[3px] ${tile.accent} rounded-[14px] px-3 py-2.5 text-left shadow-sm hover:shadow transition ${
-                filterKey === tile.key && tile.key !== 'all' ? 'ring-1 ring-[#1B2A4A]/25' : ''
+              onClick={() => jumpToFilter(tile.key)}
+              className={`!min-h-0 bg-white border border-[#E5E8EF] border-t-[2.5px] ${tile.accent} rounded-[10px] px-2.5 py-2 text-left shadow-sm hover:shadow transition ${
+                filterKey === tile.key && tile.key !== 'all' ? 'ring-2 ring-[#1B2A4A]/25' : ''
               }`}
             >
-              <div className={`text-[var(--text-small)] font-semibold ${tile.color}`}>
-                {tile.label}
+              <div className="flex items-baseline justify-between gap-1">
+                <span className={`text-[11px] font-semibold truncate ${tile.color}`}>
+                  {tile.label}
+                </span>
+                <span className="text-[11px] text-[#6B7280] hidden sm:inline truncate">
+                  {tile.sub}
+                </span>
               </div>
-              <div className="text-[var(--text-title)] font-semibold text-[#1F2937] leading-tight tabular-nums mt-0.5">
+              <div className="text-[19px] font-semibold text-[#1F2937] leading-tight tabular-nums mt-0.5">
                 {tile.val}
               </div>
             </button>
           ))}
-        </div>
+        </section>
       )}
 
-      {/* Platform Totals Strip */}
-      {stats && (
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[var(--text-small)] text-[#4B5563] bg-white border border-[#E5E8EF] rounded-[14px] px-3.5 py-2 mb-3 tabular-nums">
-          <span>
-            Cases: <strong className="text-[#1B2A4A]">{stats.totalCases}</strong> (
-            {stats.activeCases} active · {stats.disposedCases} disposed)
-          </span>
-          <span>
-            Docs: <strong className="text-[#1B2A4A]">{stats.totalDocuments}</strong>
-          </span>
-          <span>
-            Reminders: <strong className="text-[#1B2A4A]">{stats.totalReminders}</strong>
-          </span>
-          <span>
-            Collected: <strong className="text-[#15803D]">{formatINR(stats.totalCollectedFees)}</strong>
-          </span>
-        </div>
-      )}
-
-      {/* Filter Chips */}
-      <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 mb-3">
-        {(
-          [
-            { key: 'all', label: 'All' },
-            { key: 'active', label: 'Active' },
-            { key: 'expiring', label: 'Expiring Soon' },
-            { key: 'expired', label: 'Expired' },
-            { key: 'lifetime', label: 'Lifetime' },
-            { key: 'suspended', label: 'Suspended' },
-            { key: 'admin', label: 'Admins' }
-          ] as const
-        ).map((c) => (
-          <button
-            key={c.key}
-            type="button"
-            onClick={() => setFilterKey(c.key)}
-            className={`nl-chip !px-3 whitespace-nowrap shrink-0 ${
-              filterKey === c.key ? 'nl-chip-active' : ''
-            }`}
-          >
-            {c.label}
-          </button>
-        ))}
-      </div>
-
-      {/* Advocate Accounts List */}
-      <div className="md:bg-white md:border md:border-[#E5E8EF] md:rounded-[18px] md:shadow-sm md:overflow-hidden">
-        {loading ? (
-          <div className="p-8 text-center text-[var(--text-table)] text-[#4B5563] bg-white rounded-[24px] md:rounded-none border border-[#E5E8EF] md:border-0">
-            Loading advocate accounts…
+      {/* Compact Renewal Watchlist: Today & Next 3 Days */}
+      <section className="grid grid-cols-1 lg:grid-cols-2 gap-2.5 mb-2.5">
+        <div className="nl-card !rounded-[12px] px-3 py-2.5 border-l-[3px] border-l-[#B91C1C] min-w-0">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <AlertTriangle className="w-4 h-4 text-[#B91C1C] shrink-0" />
+              <h2 className="text-[13px] font-semibold text-[#B91C1C] truncate">
+                Expiring Today ({expiringTodayList.length})
+              </h2>
+              {expiringTodayList.length === 0 && (
+                <span className="text-[11.5px] text-[#15803D] truncate">— None due today</span>
+              )}
+            </div>
+            {expiringTodayList.length > 0 && (
+              <button
+                type="button"
+                onClick={() => jumpToFilter('today')}
+                className="!min-h-[28px] text-[11.5px] font-semibold text-[#B91C1C] hover:underline shrink-0"
+              >
+                View all
+              </button>
+            )}
           </div>
-        ) : users.length === 0 ? (
-          <div className="p-8 text-center bg-white rounded-[24px] md:rounded-none border border-[#E5E8EF] md:border-0">
-            <Users className="w-9 h-9 text-[#4B5563]/40 mx-auto mb-2" />
-            <div className="nl-card-title">No matching accounts</div>
-          </div>
-        ) : (
-          <>
-            {/* Mobile Floating Account Cards */}
-            <div className="md:hidden space-y-3">
-              {users.map((row) => {
-                const badge = subBadgeStyle(row);
-                const initials = (row.name || 'A')
-                  .replace(/^Adv\.?\s*/i, '')
-                  .split(/\s+/)
-                  .slice(0, 2)
-                  .map((s) => s[0]?.toUpperCase() || '')
-                  .join('');
+
+          {expiringTodayList.length > 0 && (
+            <div className="space-y-1.5 mt-2">
+              {expiringTodayList.slice(0, 5).map((u) => {
+                const wa = renewalWhatsAppUrl(u);
                 return (
                   <div
-                    key={row.id}
-                    className="rounded-[24px] bg-white border border-[#E5E8EF] shadow-[0_4px_16px_rgba(27,42,74,0.06)] p-4 space-y-3"
+                    key={u.id}
+                    className="flex items-center justify-between gap-2 rounded-[10px] bg-[#B91C1C]/[0.04] border border-[#B91C1C]/20 px-2.5 py-1.5"
                   >
-                    <div className="flex items-center gap-3">
-                      {row.avatarUrl ? (
-                        <img
-                          src={row.avatarUrl}
-                          alt={row.name}
-                          className="w-11 h-11 rounded-full object-cover shrink-0"
-                          style={{ border: `2px solid ${badge.ring}` }}
-                        />
-                      ) : (
-                        <span
-                          className="w-11 h-11 rounded-full flex items-center justify-center bg-[#F3F5FA] text-[#1B2A4A] font-semibold text-[var(--text-small)] shrink-0"
-                          style={{ border: `2px solid ${badge.ring}` }}
+                    <div className="min-w-0 flex-1">
+                      <div className="font-semibold text-[12.5px] text-[#1B2A4A] truncate">
+                        {u.name}
+                      </div>
+                      <div className="text-[11px] text-[#4B5563] truncate tabular-nums">
+                        {PLAN_LABELS[u.subscription.plan]} · {u.counts.clients} clients ·{' '}
+                        {u.counts.casesTotal} cases
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1 shrink-0">
+                      {wa && (
+                        <a
+                          href={wa}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          aria-label="Send WhatsApp renewal reminder"
+                          className="w-8 h-8 rounded-full bg-[#15803D] text-white flex items-center justify-center"
                         >
-                          {initials || 'AV'}
-                        </span>
+                          <MessageCircle className="w-3.5 h-3.5" />
+                        </a>
                       )}
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-1.5 min-w-0">
-                          <span className="font-semibold text-[var(--text-body)] text-[#1B2A4A] truncate">
-                            {row.name}
-                          </span>
-                          {row.role === 'admin' && (
-                            <span className="shrink-0 rounded-full bg-[#1B2A4A] text-[#C9A24B] px-2 py-0.5 text-[var(--text-small)] font-semibold">
-                              Admin
-                            </span>
-                          )}
-                        </div>
-                        <div className="text-[var(--text-small)] text-[#4B5563] truncate">
-                          {row.email}
-                        </div>
-                        {row.phone && (
-                          <div className="text-[var(--text-small)] text-[#1B2A4A] tabular-nums">
-                            {row.phone}
-                          </div>
-                        )}
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-3 gap-2 text-center bg-[#F8F9FC] border border-[#E5E8EF] rounded-[14px] py-2 tabular-nums">
-                      <div>
-                        <div className="text-[var(--text-small)] text-[#4B5563]">Clients</div>
-                        <div className="font-semibold text-[#1B2A4A]">{row.counts.clients}</div>
-                      </div>
-                      <div className="border-x border-[#E5E8EF]">
-                        <div className="text-[var(--text-small)] text-[#4B5563]">Cases</div>
-                        <div className="font-semibold text-[#1B2A4A]">
-                          {row.counts.casesActive}/{row.counts.casesTotal}
-                        </div>
-                      </div>
-                      <div>
-                        <div className="text-[var(--text-small)] text-[#4B5563]">Docs</div>
-                        <div className="font-semibold text-[#1B2A4A]">{row.counts.documents}</div>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center justify-between gap-2 pt-1 border-t border-[#E5E8EF]">
-                      <div className="min-w-0">
-                        <span
-                          className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[var(--text-small)] font-semibold ${badge.cls}`}
+                      {u.phone && (
+                        <a
+                          href={`tel:${u.phone}`}
+                          aria-label="Call advocate"
+                          className="w-8 h-8 rounded-full bg-white border border-[#DCE1EA] text-[#1B2A4A] flex items-center justify-center"
                         >
-                          <span
-                            className="w-1.5 h-1.5 rounded-full"
-                            style={{ backgroundColor: badge.dot }}
-                          />
-                          {PLAN_LABELS[row.subscription.plan]} · {badge.label}
-                        </span>
-                        <div className="text-[var(--text-small)] text-[#4B5563] tabular-nums mt-0.5">
-                          {row.subscription.endDate
-                            ? `Valid till ${formatDate(row.subscription.endDate)}`
-                            : 'No expiry date'}
-                        </div>
-                      </div>
+                          <Phone className="w-3.5 h-3.5" />
+                        </a>
+                      )}
                       <button
                         type="button"
-                        onClick={() => openManage(row)}
-                        className="nl-btn-primary px-4 shrink-0"
+                        onClick={() => openManage(u, 'validity')}
+                        className="!min-h-[30px] px-2.5 rounded-full bg-[#1B2A4A] text-white text-[11.5px] font-semibold"
                       >
-                        <Settings2 className="w-4 h-4 text-[#C9A24B]" />
-                        <span>Manage</span>
+                        Extend
                       </button>
                     </div>
                   </div>
                 );
               })}
             </div>
+          )}
+        </div>
 
-            {/* Desktop Navy-Header Table */}
-            <div className="hidden md:block overflow-x-auto">
-              <table className="nl-table text-left">
-                <thead>
-                  <tr>
-                    <th className="px-4 py-2.5 border-r">Advocate & Contact</th>
-                    <th className="px-4 py-2.5 border-r">Plan & Validity</th>
-                    <th className="px-4 py-2.5 border-r text-center">Clients</th>
-                    <th className="px-4 py-2.5 border-r text-center">Cases</th>
-                    <th className="px-4 py-2.5 border-r text-center">Docs</th>
-                    <th className="px-4 py-2.5 border-r">Fees Logged</th>
-                    <th className="px-4 py-2.5 text-right">Action</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#E5E7EB]">
-                  {users.map((row) => {
-                    const badge = subBadgeStyle(row);
-                    return (
-                      <tr key={row.id} className="hover:bg-[#F3F5FA] transition">
-                        <td className="px-4 py-3 border-r border-[#E5E7EB]">
-                          <div className="flex items-center gap-2.5">
-                            <div className="min-w-0">
-                              <div className="flex items-center gap-1.5">
-                                <span className="font-semibold text-[#1B2A4A]">{row.name}</span>
-                                {row.role === 'admin' && (
-                                  <span className="rounded-full bg-[#1B2A4A] text-[#C9A24B] px-2 py-0.5 text-[var(--text-small)] font-semibold">
-                                    Admin
-                                  </span>
-                                )}
-                              </div>
-                              <div className="text-[var(--text-small)] text-[#4B5563]">
-                                {row.email}
-                              </div>
-                              <div className="text-[var(--text-small)] text-[#4B5563] tabular-nums">
-                                {row.phone || '—'}
-                                {row.barCouncilNo ? ` · ${row.barCouncilNo}` : ''}
-                              </div>
-                            </div>
+        <div className="nl-card !rounded-[12px] px-3 py-2.5 border-l-[3px] border-l-[#D97706] min-w-0">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <CalendarClock className="w-4 h-4 text-[#D97706] shrink-0" />
+              <h2 className="text-[13px] font-semibold text-[#D97706] truncate">
+                Next 3 Days ({expiring3DaysList.length})
+              </h2>
+              {expiring3DaysList.length === 0 && (
+                <span className="text-[11.5px] text-[#4B5563] truncate">— None ending soon</span>
+              )}
+            </div>
+            {expiring3DaysList.length > 0 && (
+              <button
+                type="button"
+                onClick={() => jumpToFilter('3days')}
+                className="!min-h-[28px] text-[11.5px] font-semibold text-[#D97706] hover:underline shrink-0"
+              >
+                View all
+              </button>
+            )}
+          </div>
+
+          {expiring3DaysList.length > 0 && (
+            <div className="space-y-1.5 mt-2">
+              {expiring3DaysList.slice(0, 5).map((u) => {
+                const wa = renewalWhatsAppUrl(u);
+                return (
+                  <div
+                    key={u.id}
+                    className="flex items-center justify-between gap-2 rounded-[10px] bg-[#D97706]/[0.05] border border-[#D97706]/25 px-2.5 py-1.5"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <span className="font-semibold text-[12.5px] text-[#1B2A4A] truncate">
+                          {u.name}
+                        </span>
+                        <span className="shrink-0 rounded-full bg-[#D97706]/15 text-[#D97706] px-1.5 py-0.5 text-[11px] font-semibold tabular-nums leading-none">
+                          {u.daysRemaining}d
+                        </span>
+                      </div>
+                      <div className="text-[11px] text-[#4B5563] truncate tabular-nums">
+                        Ends {formatDate(u.subscription.endDate)} · {u.counts.clients} clients
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1 shrink-0">
+                      {wa && (
+                        <a
+                          href={wa}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          aria-label="Send WhatsApp renewal reminder"
+                          className="w-8 h-8 rounded-full bg-[#15803D] text-white flex items-center justify-center"
+                        >
+                          <MessageCircle className="w-3.5 h-3.5" />
+                        </a>
+                      )}
+                      {u.phone && (
+                        <a
+                          href={`tel:${u.phone}`}
+                          aria-label="Call advocate"
+                          className="w-8 h-8 rounded-full bg-white border border-[#DCE1EA] text-[#1B2A4A] flex items-center justify-center"
+                        >
+                          <Phone className="w-3.5 h-3.5" />
+                        </a>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => openManage(u, 'validity')}
+                        className="!min-h-[30px] px-2.5 rounded-full bg-[#1B2A4A] text-white text-[11.5px] font-semibold"
+                      >
+                        Extend
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* Compact Login Traffic Strip */}
+      {stats && (
+        <section className="grid grid-cols-3 gap-2 mb-2.5">
+          {[
+            {
+              label: 'Logins Today',
+              val: stats.loginsToday,
+              tone: 'bg-[#15803D]/10 text-[#15803D]',
+              Icon: Activity
+            },
+            {
+              label: 'Active (7d)',
+              val: stats.loginsLast7Days,
+              tone: 'bg-[#2563EB]/10 text-[#2563EB]',
+              Icon: TrendingUp
+            },
+            {
+              label: 'Active (Month)',
+              val: stats.loginsThisMonth,
+              tone: 'bg-[#D97706]/10 text-[#D97706]',
+              Icon: Users
+            }
+          ].map(({ label, val, tone, Icon }) => (
+            <div
+              key={label}
+              className="nl-card !rounded-[10px] px-2.5 py-2 flex items-center gap-2.5 min-w-0"
+            >
+              <span
+                className={`w-8 h-8 rounded-[8px] flex items-center justify-center shrink-0 ${tone}`}
+              >
+                <Icon className="w-4 h-4" />
+              </span>
+              <div className="min-w-0 leading-tight">
+                <div className="text-[11px] font-semibold text-[#4B5563] truncate">{label}</div>
+                <div className="text-[17px] font-semibold text-[#1B2A4A] tabular-nums leading-tight">
+                  {val}
+                </div>
+              </div>
+            </div>
+          ))}
+        </section>
+      )}
+
+      {/* Compact Monthly Charts Row */}
+      {monthlyTrends.length > 0 && (
+        <section className="grid grid-cols-1 lg:grid-cols-12 gap-2.5 mb-2.5">
+          <div className="lg:col-span-7 nl-card !rounded-[12px] p-3.5 min-w-0">
+            <MonthlyGroupedChart data={monthlyTrends} />
+          </div>
+          <div className="lg:col-span-5 nl-card !rounded-[12px] p-3.5 min-w-0">
+            <MonthlyLoginsAndFeesChart data={monthlyTrends} />
+          </div>
+        </section>
+      )}
+
+      {/* Plan Distribution + Recent Logins Feed */}
+      <section className="grid grid-cols-1 lg:grid-cols-12 gap-2.5 mb-3">
+        <div className="lg:col-span-5 nl-card !rounded-[12px] p-3.5 space-y-2 min-w-0">
+          <div className="flex items-baseline justify-between gap-2">
+            <h3 className="text-[13.5px] font-semibold text-[#1B2A4A]">Plan Mix</h3>
+            <span className="text-[11.5px] text-[#4B5563] tabular-nums">
+              {stats?.totalUsers ?? 0} total
+            </span>
+          </div>
+          <div className="space-y-1.5">
+            {(Object.keys(PLAN_LABELS) as Array<keyof PlanBreakdown>).map((plan) => {
+              const count = planBreakdown[plan] || 0;
+              const pct = Math.round((count / totalPlanUsers) * 100);
+              return (
+                <div key={plan} className="grid grid-cols-[4.5rem_1fr_auto] items-center gap-2">
+                  <span className="text-[11.5px] font-semibold text-[#1F2937]">
+                    {PLAN_LABELS[plan]}
+                  </span>
+                  <div className="h-1.5 rounded-full bg-[#F3F5FA] overflow-hidden">
+                    <div
+                      className="h-full rounded-full transition-all duration-300"
+                      style={{
+                        width: `${count > 0 ? Math.max(4, pct) : 0}%`,
+                        backgroundColor: PLAN_COLORS[plan]
+                      }}
+                    />
+                  </div>
+                  <span className="text-[11.5px] text-[#4B5563] tabular-nums w-14 text-right">
+                    <strong className="text-[#1B2A4A]">{count}</strong> ({pct}%)
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="lg:col-span-7 nl-card !rounded-[12px] p-3.5 space-y-2 min-w-0">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-[13.5px] font-semibold text-[#1B2A4A]">Recent Login Activity</h3>
+            <Activity className="w-3.5 h-3.5 text-[#1B2A4A] shrink-0" />
+          </div>
+
+          {recentLogins.length === 0 ? (
+            <p className="text-[12px] text-[#4B5563] py-2">No logins recorded yet.</p>
+          ) : (
+            <div className="divide-y divide-[#E5E8EF]">
+              {recentLogins.map((u) => {
+                const badge = subBadgeStyle(u);
+                return (
+                  <div
+                    key={u.id}
+                    className="py-1.5 flex items-center justify-between gap-2 min-w-0"
+                  >
+                    <div className="flex items-center gap-2 min-w-0 flex-1">
+                      <span
+                        className="w-7 h-7 rounded-full bg-[#F3F5FA] text-[#1B2A4A] text-[11px] font-semibold flex items-center justify-center shrink-0"
+                        style={{ border: `1.5px solid ${badge.ring}` }}
+                      >
+                        {userInitials(u.name)}
+                      </span>
+                      <div className="min-w-0 leading-tight">
+                        <div className="text-[12.5px] font-semibold text-[#1B2A4A] truncate">
+                          {u.name}
+                        </div>
+                        <div className="text-[11px] text-[#4B5563] truncate">{u.email}</div>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span className="text-[11.5px] font-semibold text-[#4B5563] tabular-nums hidden sm:inline">
+                        {relativeTime(u.lastLoginAt)}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => openManage(u)}
+                        className="!min-h-[28px] px-2.5 rounded-full bg-[#F3F5FA] hover:bg-[#1B2A4A] text-[#1B2A4A] hover:text-white border border-[#DCE1EA] text-[11.5px] font-semibold transition"
+                      >
+                        View
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* Advocate Accounts Directory */}
+      <div ref={directoryRef} className="scroll-mt-16 space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
+          <div className="flex items-baseline gap-2">
+            <h2 className="text-[15px] font-semibold text-[#1B2A4A]">Advocate Directory</h2>
+            <span className="text-[12px] text-[#4B5563] tabular-nums">({users.length})</span>
+          </div>
+          {(query.trim() || filterKey !== 'all') && (
+            <button
+              type="button"
+              onClick={() => {
+                setQuery('');
+                setFilterKey('all');
+              }}
+              className="!min-h-[30px] px-2.5 rounded-full bg-white border border-[#DCE1EA] text-[11.5px] font-semibold text-[#B91C1C]"
+            >
+              Reset Filter
+            </button>
+          )}
+        </div>
+
+        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+          {(
+            [
+              { key: 'all', label: 'All' },
+              { key: 'today', label: 'Today' },
+              { key: '3days', label: 'Next 3 Days' },
+              { key: 'expiring', label: 'Next 7 Days' },
+              { key: 'expired', label: 'Expired' },
+              { key: 'active', label: 'Active' },
+              { key: 'lifetime', label: 'Lifetime' },
+              { key: 'suspended', label: 'Suspended' },
+              { key: 'admin', label: 'Admins' }
+            ] as const
+          ).map((c) => (
+            <button
+              key={c.key}
+              type="button"
+              onClick={() => setFilterKey(c.key)}
+              className={`!min-h-[32px] px-2.5 rounded-full border text-[12px] font-semibold whitespace-nowrap shrink-0 transition ${
+                filterKey === c.key
+                  ? 'bg-[#1B2A4A] border-[#1B2A4A] text-[#C9A24B]'
+                  : 'bg-white border-[#DCE1EA] text-[#4B5563] hover:text-[#1B2A4A]'
+              }`}
+            >
+              {c.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="md:bg-white md:border md:border-[#E5E8EF] md:rounded-[18px] md:shadow-sm md:overflow-hidden">
+          {loading ? (
+            <div className="p-8 text-center text-[var(--text-table)] text-[#4B5563] bg-white rounded-[24px] md:rounded-none border border-[#E5E8EF] md:border-0">
+              Loading advocate accounts…
+            </div>
+          ) : users.length === 0 ? (
+            <div className="p-8 text-center bg-white rounded-[24px] md:rounded-none border border-[#E5E8EF] md:border-0">
+              <Users className="w-9 h-9 text-[#4B5563]/40 mx-auto mb-2" />
+              <div className="nl-card-title">No matching accounts</div>
+            </div>
+          ) : (
+            <>
+              {/* Mobile Floating Account Cards */}
+              <div className="md:hidden space-y-3">
+                {users.map((row) => {
+                  const badge = subBadgeStyle(row);
+                  return (
+                    <div
+                      key={row.id}
+                      className="rounded-[24px] bg-white border border-[#E5E8EF] shadow-[0_4px_16px_rgba(27,42,74,0.06)] p-4 space-y-3"
+                    >
+                      <div className="flex items-center gap-3">
+                        {row.avatarUrl ? (
+                          <img
+                            src={row.avatarUrl}
+                            alt={row.name}
+                            className="w-11 h-11 rounded-full object-cover shrink-0"
+                            style={{ border: `2px solid ${badge.ring}` }}
+                          />
+                        ) : (
+                          <span
+                            className="w-11 h-11 rounded-full flex items-center justify-center bg-[#F3F5FA] text-[#1B2A4A] font-semibold text-[var(--text-small)] shrink-0"
+                            style={{ border: `2px solid ${badge.ring}` }}
+                          >
+                            {userInitials(row.name) || 'AV'}
+                          </span>
+                        )}
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <span className="font-semibold text-[var(--text-body)] text-[#1B2A4A] truncate">
+                              {row.name}
+                            </span>
+                            {row.role === 'admin' && (
+                              <span className="shrink-0 rounded-full bg-[#1B2A4A] text-[#C9A24B] px-2 py-0.5 text-[var(--text-small)] font-semibold">
+                                Admin
+                              </span>
+                            )}
                           </div>
-                        </td>
-                        <td className="px-4 py-3 border-r border-[#E5E7EB] whitespace-nowrap">
+                          <div className="text-[var(--text-small)] text-[#4B5563] truncate">
+                            {row.email}
+                          </div>
+                          <div className="text-[var(--text-small)] text-[#4B5563] tabular-nums">
+                            Last login: <strong className="text-[#1B2A4A]">{relativeTime(row.lastLoginAt)}</strong>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-3 gap-2 text-center bg-[#F8F9FC] border border-[#E5E8EF] rounded-[14px] py-2 tabular-nums">
+                        <div>
+                          <div className="text-[var(--text-small)] text-[#4B5563]">Clients</div>
+                          <div className="font-semibold text-[#1B2A4A]">{row.counts.clients}</div>
+                        </div>
+                        <div className="border-x border-[#E5E8EF]">
+                          <div className="text-[var(--text-small)] text-[#4B5563]">Cases</div>
+                          <div className="font-semibold text-[#1B2A4A]">
+                            {row.counts.casesActive}/{row.counts.casesTotal}
+                          </div>
+                        </div>
+                        <div>
+                          <div className="text-[var(--text-small)] text-[#4B5563]">Docs</div>
+                          <div className="font-semibold text-[#1B2A4A]">{row.counts.documents}</div>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center justify-between gap-2 pt-1 border-t border-[#E5E8EF]">
+                        <div className="min-w-0">
                           <span
                             className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[var(--text-small)] font-semibold ${badge.cls}`}
                           >
@@ -925,57 +1519,139 @@ export default function AdminView() {
                             />
                             {PLAN_LABELS[row.subscription.plan]} · {badge.label}
                           </span>
-                          <div className="text-[var(--text-small)] text-[#4B5563] tabular-nums mt-1">
-                            {row.subscription.startDate
-                              ? formatDate(row.subscription.startDate)
-                              : '—'}{' '}
-                            →{' '}
+                          <div className="text-[var(--text-small)] text-[#4B5563] tabular-nums mt-0.5">
                             {row.subscription.endDate
-                              ? formatDate(row.subscription.endDate)
-                              : 'Lifetime'}
+                              ? `Valid till ${formatDate(row.subscription.endDate)}`
+                              : 'No expiry date'}
+                            {row.subscription.amountPaid ? ` · ${formatINR(row.subscription.amountPaid)}` : ''}
                           </div>
-                        </td>
-                        <td className="px-4 py-3 border-r border-[#E5E7EB] text-center font-semibold text-[#1B2A4A] tabular-nums">
-                          {row.counts.clients}
-                        </td>
-                        <td className="px-4 py-3 border-r border-[#E5E7EB] text-center tabular-nums">
-                          <div className="font-semibold text-[#1B2A4A]">{row.counts.casesTotal}</div>
-                          <div className="text-[var(--text-small)] text-[#4B5563]">
-                            {row.counts.casesActive} act · {row.counts.casesDisposed} disp
-                          </div>
-                        </td>
-                        <td className="px-4 py-3 border-r border-[#E5E7EB] text-center tabular-nums">
-                          <div className="font-semibold text-[#1B2A4A]">{row.counts.documents}</div>
-                          <div className="text-[var(--text-small)] text-[#4B5563]">
-                            {formatBytes(row.counts.documentsBytes)}
-                          </div>
-                        </td>
-                        <td className="px-4 py-3 border-r border-[#E5E7EB] tabular-nums whitespace-nowrap">
-                          <div className="font-semibold text-[#15803D]">
-                            {formatINR(row.counts.collectedFee)}
-                          </div>
-                          <div className="text-[var(--text-small)] text-[#4B5563]">
-                            of {formatINR(row.counts.agreedFee)}
-                          </div>
-                        </td>
-                        <td className="px-4 py-3 text-right whitespace-nowrap">
-                          <button
-                            type="button"
-                            onClick={() => openManage(row)}
-                            className="nl-btn-primary px-4"
-                          >
-                            <Settings2 className="w-4 h-4 text-[#C9A24B]" />
-                            <span>Manage</span>
-                          </button>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </>
-        )}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => openManage(row)}
+                          className="nl-btn-primary px-4 shrink-0"
+                        >
+                          <Settings2 className="w-4 h-4 text-[#C9A24B]" />
+                          <span>Manage</span>
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Desktop Navy-Header Table */}
+              <div className="hidden md:block overflow-x-auto">
+                <table className="nl-table text-left">
+                  <thead>
+                    <tr>
+                      <th className="px-4 py-2.5 border-r">Advocate &amp; Contact</th>
+                      <th className="px-4 py-2.5 border-r">Last Login</th>
+                      <th className="px-4 py-2.5 border-r">Plan &amp; Validity</th>
+                      <th className="px-4 py-2.5 border-r text-center">Clients</th>
+                      <th className="px-4 py-2.5 border-r text-center">Cases</th>
+                      <th className="px-4 py-2.5 border-r text-center">Docs</th>
+                      <th className="px-4 py-2.5 border-r">Fees</th>
+                      <th className="px-4 py-2.5 text-right">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#E5E7EB]">
+                    {users.map((row) => {
+                      const badge = subBadgeStyle(row);
+                      return (
+                        <tr key={row.id} className="hover:bg-[#F3F5FA] transition">
+                          <td className="px-4 py-3 border-r border-[#E5E7EB]">
+                            <div className="flex items-center gap-1.5">
+                              <span className="font-semibold text-[#1B2A4A]">{row.name}</span>
+                              {row.role === 'admin' && (
+                                <span className="rounded-full bg-[#1B2A4A] text-[#C9A24B] px-2 py-0.5 text-[var(--text-small)] font-semibold">
+                                  Admin
+                                </span>
+                              )}
+                            </div>
+                            <div className="text-[var(--text-small)] text-[#4B5563]">
+                              {row.email}
+                            </div>
+                            <div className="text-[var(--text-small)] text-[#4B5563] tabular-nums">
+                              {row.phone || '—'}
+                              {row.barCouncilNo ? ` · ${row.barCouncilNo}` : ''}
+                            </div>
+                          </td>
+                          <td className="px-4 py-3 border-r border-[#E5E7EB] whitespace-nowrap tabular-nums">
+                            <div className="font-semibold text-[#1F2937]">
+                              {relativeTime(row.lastLoginAt)}
+                            </div>
+                            <div className="text-[var(--text-small)] text-[#4B5563]">
+                              {row.lastLoginAt ? formatDate(row.lastLoginAt) : '—'}
+                            </div>
+                          </td>
+                          <td className="px-4 py-3 border-r border-[#E5E7EB] whitespace-nowrap">
+                            <span
+                              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[var(--text-small)] font-semibold ${badge.cls}`}
+                            >
+                              <span
+                                className="w-1.5 h-1.5 rounded-full"
+                                style={{ backgroundColor: badge.dot }}
+                              />
+                              {PLAN_LABELS[row.subscription.plan]} · {badge.label}
+                            </span>
+                            <div className="text-[var(--text-small)] text-[#4B5563] tabular-nums mt-1">
+                              {row.subscription.startDate
+                                ? formatDate(row.subscription.startDate)
+                                : '—'}{' '}
+                              →{' '}
+                              {row.subscription.endDate
+                                ? formatDate(row.subscription.endDate)
+                                : 'Lifetime'}
+                              {row.subscription.amountPaid ? ` · ${formatINR(row.subscription.amountPaid)}` : ''}
+                            </div>
+                          </td>
+                          <td className="px-4 py-3 border-r border-[#E5E7EB] text-center font-semibold text-[#1B2A4A] tabular-nums">
+                            {row.counts.clients}
+                          </td>
+                          <td className="px-4 py-3 border-r border-[#E5E7EB] text-center tabular-nums">
+                            <div className="font-semibold text-[#1B2A4A]">
+                              {row.counts.casesTotal}
+                            </div>
+                            <div className="text-[var(--text-small)] text-[#4B5563]">
+                              {row.counts.casesActive} act · {row.counts.casesDisposed} disp
+                            </div>
+                          </td>
+                          <td className="px-4 py-3 border-r border-[#E5E7EB] text-center tabular-nums">
+                            <div className="font-semibold text-[#1B2A4A]">
+                              {row.counts.documents}
+                            </div>
+                            <div className="text-[var(--text-small)] text-[#4B5563]">
+                              {formatBytes(row.counts.documentsBytes)}
+                            </div>
+                          </td>
+                          <td className="px-4 py-3 border-r border-[#E5E7EB] tabular-nums whitespace-nowrap">
+                            <div className="font-semibold text-[#15803D]">
+                              {formatINR(row.counts.collectedFee)}
+                            </div>
+                            <div className="text-[var(--text-small)] text-[#4B5563]">
+                              of {formatINR(row.counts.agreedFee)}
+                            </div>
+                          </td>
+                          <td className="px-4 py-3 text-right whitespace-nowrap">
+                            <button
+                              type="button"
+                              onClick={() => openManage(row)}
+                              className="nl-btn-primary px-4"
+                            >
+                              <Settings2 className="w-4 h-4 text-[#C9A24B]" />
+                              <span>Manage</span>
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          )}
+        </div>
       </div>
 
       {/* Manage Account Modal / Bottom Sheet */}
@@ -1055,13 +1731,25 @@ export default function AdminView() {
                         Current status:
                       </span>
                     </div>
-                    <span
-                      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[var(--text-small)] font-semibold ${
-                        subBadgeStyle(selected).cls
-                      }`}
-                    >
-                      {PLAN_LABELS[selected.subscription.plan]} · {subBadgeStyle(selected).label}
-                    </span>
+                    <div className="flex items-center gap-2">
+                      <span
+                        className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[var(--text-small)] font-semibold ${
+                          subBadgeStyle(selected).cls
+                        }`}
+                      >
+                        {PLAN_LABELS[selected.subscription.plan]} · {subBadgeStyle(selected).label}
+                      </span>
+                      {renewalWhatsAppUrl(selected) && (
+                        <a
+                          href={renewalWhatsAppUrl(selected)!}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 min-h-[36px] px-3 rounded-full bg-[#15803D] text-white text-[var(--text-small)] font-semibold"
+                        >
+                          <MessageCircle className="w-3.5 h-3.5" /> Remind
+                        </a>
+                      )}
+                    </div>
                   </div>
 
                   <div>
@@ -1073,29 +1761,34 @@ export default function AdminView() {
                         setSubForm((prev) => ({
                           ...prev,
                           plan: val,
+                          amountPaid: String(PLAN_DEFAULT_PRICES[val] ?? prev.amountPaid),
                           endDate: val === 'lifetime' ? '' : prev.endDate
                         }))
                       }
                       options={[
-                        { value: 'trial', label: 'Trial' },
-                        { value: 'monthly', label: 'Monthly' },
-                        { value: 'quarterly', label: 'Quarterly (3 Months)' },
-                        { value: 'yearly', label: 'Yearly (12 Months)' },
+                        { value: 'trial', label: 'Free Trial (₹0)' },
+                        { value: 'monthly', label: '1 Month Plan (₹79)' },
+                        { value: 'bimonthly', label: '2 Months Plan (₹149)' },
+                        { value: 'quarterly', label: '3 Months Plan (Quarterly)' },
+                        { value: 'halfyearly', label: '6 Months Plan (₹399)' },
+                        { value: 'yearly', label: '1 Year Plan (₹699)' },
                         { value: 'lifetime', label: 'Lifetime (No Expiry)' },
                         { value: 'custom', label: 'Custom Validity' }
                       ]}
                     />
                   </div>
 
-                  {/* Quick Extend Pills */}
                   <div>
-                    <div className="nl-label">Quick extend validity</div>
-                    <div className="flex flex-wrap gap-2">
+                    <div className="nl-label">Quick assign / extend validity</div>
+                    <div className="flex flex-wrap gap-1.5">
                       {[
-                        { label: '+7 Days', days: 7, plan: 'trial' },
-                        { label: '+1 Month', days: 30, plan: 'monthly' },
-                        { label: '+3 Months', days: 90, plan: 'quarterly' },
-                        { label: '+1 Year', days: 365, plan: 'yearly' }
+                        { label: '+3d', days: 3, plan: 'trial', price: '0' },
+                        { label: '+7d', days: 7, plan: 'trial', price: '0' },
+                        { label: '+30d Trial', days: 30, plan: 'trial', price: '0' },
+                        { label: '+1 Mo · ₹79', days: 30, plan: 'monthly', price: '79' },
+                        { label: '+2 Mo · ₹149', days: 60, plan: 'bimonthly', price: '149' },
+                        { label: '+6 Mo · ₹399', days: 180, plan: 'halfyearly', price: '399' },
+                        { label: '+1 Yr · ₹699', days: 365, plan: 'yearly', price: '699' }
                       ].map((q) => (
                         <button
                           key={q.label}
@@ -1104,11 +1797,12 @@ export default function AdminView() {
                             setSubForm((prev) => ({
                               ...prev,
                               plan: q.plan,
+                              amountPaid: q.price,
                               startDate: prev.startDate || toInputDate(new Date().toISOString()),
                               endDate: addDaysIso(prev.endDate, q.days)
                             }))
                           }
-                          className="min-h-[44px] px-3 rounded-full bg-white border border-[#DCE1EA] hover:border-[#1B2A4A] text-[var(--text-small)] font-semibold text-[#1B2A4A] transition"
+                          className="!min-h-[38px] px-3 rounded-full bg-white border border-[#DCE1EA] hover:border-[#1B2A4A] text-[var(--text-small)] font-semibold text-[#1B2A4A] transition tabular-nums"
                         >
                           {q.label}
                         </button>
@@ -1116,12 +1810,39 @@ export default function AdminView() {
                       <button
                         type="button"
                         onClick={() =>
-                          setSubForm((prev) => ({ ...prev, plan: 'lifetime', endDate: '' }))
+                          setSubForm((prev) => ({ ...prev, plan: 'lifetime', amountPaid: '0', endDate: '' }))
                         }
-                        className="min-h-[44px] px-3 rounded-full bg-[#15803D]/10 border border-[#15803D]/30 text-[var(--text-small)] font-semibold text-[#15803D] transition"
+                        className="!min-h-[38px] px-3 rounded-full bg-[#15803D]/10 border border-[#15803D]/30 text-[var(--text-small)] font-semibold text-[#15803D] transition"
                       >
                         Lifetime
                       </button>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="nl-label">Custom Plan Title (optional)</label>
+                      <input
+                        type="text"
+                        maxLength={80}
+                        value={subForm.planLabel}
+                        onChange={(e) => setSubForm({ ...subForm, planLabel: e.target.value })}
+                        placeholder="e.g. Launch Offer — 2 Months"
+                        className="nl-input"
+                      />
+                    </div>
+                    <div>
+                      <label className="nl-label">Amount Paid (₹)</label>
+                      <input
+                        type="number"
+                        min={0}
+                        step={1}
+                        inputMode="numeric"
+                        value={subForm.amountPaid}
+                        onChange={(e) => setSubForm({ ...subForm, amountPaid: e.target.value })}
+                        placeholder="0"
+                        className="nl-input tabular-nums"
+                      />
                     </div>
                   </div>
 
@@ -1148,14 +1869,17 @@ export default function AdminView() {
                   </div>
 
                   <div>
-                    <label className="nl-label">Admin Notes (payment ref, remarks, etc.)</label>
+                    <label className="nl-label">Plan Remarks / Payment Ref (shown on Profile)</label>
                     <textarea
                       rows={2}
                       value={subForm.notes}
                       onChange={(e) => setSubForm({ ...subForm, notes: e.target.value })}
-                      placeholder="e.g. Paid ₹2,999 via UPI on 30 Dec 2026"
+                      placeholder="e.g. Paid ₹149 via UPI on 31 Dec 2026"
                       className="nl-input"
                     />
+                    <p className="text-[var(--text-small)] text-[#4B5563] mt-1">
+                      Changes appear immediately in the advocate&apos;s My Profile page.
+                    </p>
                   </div>
 
                   <button type="submit" disabled={saving} className="nl-btn-primary w-full">
@@ -1170,48 +1894,19 @@ export default function AdminView() {
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 tabular-nums">
                     {[
                       { label: 'Clients', val: selected.counts.clients, Icon: Users },
-                      {
-                        label: 'Active Cases',
-                        val: selected.counts.casesActive,
-                        Icon: Briefcase
-                      },
-                      {
-                        label: 'Disposed Cases',
-                        val: selected.counts.casesDisposed,
-                        Icon: CheckCircle2
-                      },
-                      {
-                        label: 'Pending Tasks',
-                        val: selected.counts.remindersPending,
-                        Icon: Clock
-                      },
+                      { label: 'Active Cases', val: selected.counts.casesActive, Icon: Briefcase },
+                      { label: 'Disposed Cases', val: selected.counts.casesDisposed, Icon: CheckCircle2 },
+                      { label: 'Pending Tasks', val: selected.counts.remindersPending, Icon: Clock },
                       {
                         label: 'Documents',
-                        val: `${selected.counts.documents} (${formatBytes(
-                          selected.counts.documentsBytes
-                        )})`,
+                        val: `${selected.counts.documents} (${formatBytes(selected.counts.documentsBytes)})`,
                         Icon: FileText
                       },
-                      {
-                        label: 'Handbook Notes',
-                        val: selected.counts.handbookNotes,
-                        Icon: FileText
-                      },
-                      {
-                        label: 'Agreed Fee',
-                        val: formatINR(selected.counts.agreedFee),
-                        Icon: IndianRupee
-                      },
-                      {
-                        label: 'Collected Fee',
-                        val: formatINR(selected.counts.collectedFee),
-                        Icon: IndianRupee
-                      }
+                      { label: 'Handbook Notes', val: selected.counts.handbookNotes, Icon: FileText },
+                      { label: 'Agreed Fee', val: formatINR(selected.counts.agreedFee), Icon: IndianRupee },
+                      { label: 'Collected Fee', val: formatINR(selected.counts.collectedFee), Icon: IndianRupee }
                     ].map(({ label, val, Icon }) => (
-                      <div
-                        key={label}
-                        className="rounded-[14px] bg-[#F8F9FC] border border-[#E5E8EF] p-3"
-                      >
+                      <div key={label} className="rounded-[14px] bg-[#F8F9FC] border border-[#E5E8EF] p-3">
                         <div className="flex items-center gap-1.5 text-[var(--text-small)] text-[#4B5563]">
                           <Icon className="w-3.5 h-3.5 text-[#1B2A4A] shrink-0" />
                           <span className="truncate">{label}</span>
@@ -1247,7 +1942,7 @@ export default function AdminView() {
                     </div>
                     <div className="text-[var(--text-small)] text-[#4B5563] tabular-nums">
                       Joined: <strong>{formatDate(selected.createdAt)}</strong> · Last Login:{' '}
-                      <strong>{formatDate(selected.lastLoginAt)}</strong>
+                      <strong>{relativeTime(selected.lastLoginAt)} ({formatDate(selected.lastLoginAt)})</strong>
                     </div>
                   </div>
 
@@ -1294,9 +1989,7 @@ export default function AdminView() {
                       />
                       <input
                         value={editForm.barCouncilNo}
-                        onChange={(e) =>
-                          setEditForm({ ...editForm, barCouncilNo: e.target.value })
-                        }
+                        onChange={(e) => setEditForm({ ...editForm, barCouncilNo: e.target.value })}
                         placeholder="Bar Council No."
                         className="nl-input tabular-nums"
                       />
@@ -1314,10 +2007,7 @@ export default function AdminView() {
                     </button>
                   </form>
 
-                  <form
-                    onSubmit={handleResetPassword}
-                    className="space-y-2.5 pt-4 border-t border-[#E5E8EF]"
-                  >
+                  <form onSubmit={handleResetPassword} className="space-y-2.5 pt-4 border-t border-[#E5E8EF]">
                     <div className="nl-subheading flex items-center gap-1.5">
                       <KeyRound className="w-4 h-4 text-[#1B2A4A]" /> Set Temporary Password
                     </div>

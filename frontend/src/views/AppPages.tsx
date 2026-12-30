@@ -2,6 +2,7 @@ import React, { useEffect } from 'react';
 import { AppMount } from '@/components/AppMount';
 import { usePathname } from '@/lib/navigation';
 import LoginView from './LoginView';
+import LandingView from './LandingView';
 import RegisterView from './RegisterView';
 import ForgotPasswordView from './ForgotPasswordView';
 import DashboardView from './DashboardView';
@@ -63,6 +64,7 @@ function ActiveRouteView() {
 
   switch (pathname) {
     case '/':
+      return <LandingView />;
     case '/login':
       return <LoginView />;
     case '/register':
@@ -114,6 +116,7 @@ export function SpaApp() {
 }
 
 // Keep route-specific exports so all .astro routes mount the same persistent SPA shell
+export const LandingPage = SpaApp;
 export const LoginPage = SpaApp;
 export const RegisterPage = SpaApp;
 export const ForgotPasswordPage = SpaApp;

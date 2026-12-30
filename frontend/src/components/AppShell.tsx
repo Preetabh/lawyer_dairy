@@ -22,11 +22,12 @@ import {
   Printer,
   ChevronRight,
   ShieldCheck,
+  MessageCircle,
+  Phone,
   type LucideIcon
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useLanguage } from '@/context/LanguageContext';
-import { BrandLogo } from './BrandLogo';
 
 interface QuickTile {
   href?: string;
@@ -150,7 +151,7 @@ export function AppShell({
   };
 
   return (
-    <div data-lang={lang} className="min-h-screen flex flex-col bg-transparent text-[#1F2937] overflow-x-clip">
+    <div data-lang={lang} className="min-h-[100dvh] flex flex-col bg-transparent text-[#1F2937]">
       {/* YouTube-style thin top progress bar while auth/session verifies (never hides top bar/nav) */}
       {(loading || !user) && (
         <div
@@ -171,14 +172,11 @@ export function AppShell({
       {/* Ultra-Minimal Top Bar — Date (or Page Controls via topBarContent) & Three-Dot Menu */}
       <header className="no-print sticky top-0 z-50 min-h-[3.5rem] bg-[#1B2A4A] text-white border-b border-[#111B30] shadow-sm">
         <div className="max-w-7xl mx-auto px-3 sm:px-4 h-full flex items-center justify-between gap-2 py-1.5">
-          {/* Left: Page-specific controls (e.g. Cases search/filter) OR Logo + Today's Date */}
+          {/* Left: Page-specific controls (e.g. Cases search/filter) OR Today's Date only (zero branding) */}
           {topBarContent ? (
             <div className="flex-1 min-w-0 flex items-center gap-2">{topBarContent}</div>
           ) : (
-            <Link href="/dashboard" className="flex items-center gap-2.5 min-w-0 hover:opacity-90 transition">
-              <span className="shrink-0 rounded-[7px] overflow-hidden ring-1 ring-white/15 bg-white">
-                <BrandLogo size={32} />
-              </span>
+            <Link href="/dashboard" className="flex items-center min-w-0 hover:opacity-90 transition">
               <span className="text-[var(--text-body)] font-semibold text-white tabular-nums truncate">
                 {todayLabel}
               </span>
@@ -387,7 +385,7 @@ export function AppShell({
       {/* Main Content — Full Clean Width */}
       <main
         key={pathname}
-        className="flex-1 w-full max-w-7xl mx-auto px-3 py-3 sm:p-5 pb-32 lg:pb-8 print-full animate-nl-page-enter"
+        className="flex-1 w-full max-w-7xl mx-auto px-3 py-3 sm:p-5 pb-32 lg:pb-8 overflow-x-clip print-full animate-nl-page-enter"
       >
         {!user && loading ? (
           <div className="space-y-3 py-2" aria-busy="true">
@@ -427,6 +425,37 @@ export function AppShell({
             <div className="text-[var(--text-small)] text-[#4B5563] bg-[#F3F5FA] rounded-[12px] px-3 py-2">
               {user.email}
             </div>
+            <div className="grid grid-cols-2 gap-2">
+              <a
+                href={`https://wa.me/919194134646?text=${encodeURIComponent(
+                  `Namaste DigentTech, please help me reactivate/renew my CourtRegister account (${user.email}).`
+                )}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center justify-center gap-1.5 min-h-[44px] rounded-full bg-[#15803D] hover:bg-[#166534] text-white text-[var(--text-table)] font-semibold transition"
+              >
+                <MessageCircle className="w-4 h-4" />
+                <span>WhatsApp</span>
+              </a>
+              <a
+                href="tel:+919194134646"
+                className="nl-btn-outline tabular-nums"
+              >
+                <Phone className="w-4 h-4 text-[#1B2A4A]" />
+                <span>Call</span>
+              </a>
+            </div>
+            <div className="text-[var(--text-small)] text-[#4B5563] tabular-nums">
+              +91-9194134646 ·{' '}
+              <a
+                href="https://instagram.com/digenttech"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-semibold text-[#1B2A4A] hover:underline"
+              >
+                @digenttech
+              </a>
+            </div>
             <button type="button" onClick={handleLogout} className="nl-btn-primary w-full">
               <LogOut className="w-4 h-4 text-[#C9A24B]" />
               <span>{t('sign_out')}</span>
@@ -440,7 +469,7 @@ export function AppShell({
       {/* Clean 4-Tab Floating Glass Pill Bottom Dock + Detached Gold '+' Button (No '...' icon!) */}
       <div
         aria-label="Mobile navigation"
-        className="no-print lg:hidden fixed bottom-0 inset-x-0 z-40 px-4 pb-3.5 pt-2 pb-safe pointer-events-none flex items-center justify-center gap-2.5"
+        className="no-print lg:hidden fixed bottom-0 left-0 right-0 z-40 px-4 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom,0px))] pointer-events-none flex items-center justify-center gap-2.5"
       >
         <nav className="pointer-events-auto flex-1 max-w-[290px] flex items-center justify-between gap-1 rounded-full bg-[#1B2A4A]/95 backdrop-blur-md border border-white/15 px-2 py-1.5 shadow-[0_14px_32px_rgba(27,42,74,0.34)]">
           {MOBILE_TABS.map(({ href, labelEn, labelHi, icon: Icon }) => {
@@ -484,7 +513,7 @@ export function AppShell({
             role="dialog"
             aria-modal="true"
             aria-label={isHi ? 'नया जोड़ें' : 'Add new'}
-            className="w-full md:max-w-md bg-white rounded-t-[28px] md:rounded-[24px] shadow-2xl px-4 pt-3 pb-5 pb-safe space-y-3 animate-nl-sheet"
+            className="w-full md:max-w-md bg-white rounded-t-[28px] md:rounded-[24px] shadow-2xl px-4 pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom,0px))] space-y-3 animate-nl-sheet"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex justify-center md:hidden">

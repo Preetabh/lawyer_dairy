@@ -13,7 +13,16 @@ const { protect, requireAdmin, isAdminUser, computeSubscriptionInfo } = require(
 const router = express.Router();
 router.use(protect, requireAdmin);
 
-const ALLOWED_PLANS = ['trial', 'monthly', 'quarterly', 'yearly', 'lifetime', 'custom'];
+const ALLOWED_PLANS = [
+  'trial',
+  'monthly',
+  'bimonthly',
+  'quarterly',
+  'halfyearly',
+  'yearly',
+  'lifetime',
+  'custom'
+];
 
 function buildMap(rows, mapper) {
   const map = new Map();
@@ -104,9 +113,12 @@ function formatAdminUser(u, maps) {
     lastLoginAt: u.lastLoginAt || null,
     subscription: {
       plan: sub.plan,
+      planLabel: sub.planLabel,
+      amountPaid: sub.amountPaid,
       startDate: sub.startDate,
       endDate: sub.endDate,
-      notes: sub.notes
+      notes: sub.notes,
+      totalDays: sub.totalDays
     },
     subscriptionState: sub.state,
     daysRemaining: sub.daysRemaining,
@@ -127,26 +139,132 @@ function formatAdminUser(u, maps) {
   };
 }
 
-// GET /api/admin/overview — platform totals and subscription breakdown
+function lastSixMonthsBuckets() {
+  const now = new Date();
+  const buckets = [];
+  for (let i = 5; i >= 0; i--) {
+    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    const label = d.toLocaleDateString('en-IN', { month: 'short' });
+    buckets.push({
+      key,
+      label,
+      year: d.getFullYear(),
+      month: d.getMonth(),
+      signups: 0,
+      activeLogins: 0,
+      casesAdded: 0,
+      feesCollected: 0
+    });
+  }
+  return buckets;
+}
+
+function monthKeyOf(value) {
+  if (!value) return null;
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return null;
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+}
+
+// GET /api/admin/overview — platform totals, expiry watchlists, login metrics, and 6-month charts
 router.get('/overview', async (_req, res, next) => {
   try {
-    const [users, maps] = await Promise.all([
+    const now = new Date();
+    const todayStart = new Date(now);
+    todayStart.setHours(0, 0, 0, 0);
+    const sevenDaysAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+    const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+    const buckets = lastSixMonthsBuckets();
+    const bucketMap = new Map(buckets.map((b) => [b.key, b]));
+    const oldestStart = new Date(buckets[0].year, buckets[0].month, 1);
+
+    const [users, maps, recentCasesForChart, recentFeesForChart] = await Promise.all([
       User.find({}).select('-passwordHash'),
-      aggregateUsageMaps()
+      aggregateUsageMaps(),
+      Case.find({ createdAt: { $gte: oldestStart } }).select('createdAt').lean(),
+      FeeTransaction.find({ date: { $gte: oldestStart } }).select('date amount').lean()
     ]);
 
     const enriched = users.map((u) => formatAdminUser(u, maps));
+
+    const planBreakdown = {
+      trial: 0,
+      monthly: 0,
+      bimonthly: 0,
+      quarterly: 0,
+      halfyearly: 0,
+      yearly: 0,
+      lifetime: 0,
+      custom: 0
+    };
+
+    for (const u of enriched) {
+      const p = u.subscription.plan || 'lifetime';
+      if (planBreakdown[p] !== undefined) planBreakdown[p] += 1;
+
+      const sKey = monthKeyOf(u.createdAt);
+      if (sKey && bucketMap.has(sKey)) bucketMap.get(sKey).signups += 1;
+
+      const lKey = monthKeyOf(u.lastLoginAt);
+      if (lKey && bucketMap.has(lKey)) bucketMap.get(lKey).activeLogins += 1;
+    }
+
+    for (const c of recentCasesForChart) {
+      const cKey = monthKeyOf(c.createdAt);
+      if (cKey && bucketMap.has(cKey)) bucketMap.get(cKey).casesAdded += 1;
+    }
+
+    for (const f of recentFeesForChart) {
+      const fKey = monthKeyOf(f.date);
+      if (fKey && bucketMap.has(fKey)) bucketMap.get(fKey).feesCollected += Number(f.amount || 0);
+    }
+
+    const expiringTodayList = enriched
+      .filter((u) => u.accountStatus === 'active' && u.subscriptionState === 'expires_today')
+      .sort((a, b) => a.name.localeCompare(b.name));
+
+    const expiring3DaysList = enriched
+      .filter(
+        (u) =>
+          u.accountStatus === 'active' &&
+          (u.subscriptionState === 'expiring_3d')
+      )
+      .sort((a, b) => (a.daysRemaining ?? 99) - (b.daysRemaining ?? 99));
+
+    const recentLogins = enriched
+      .filter((u) => Boolean(u.lastLoginAt))
+      .sort((a, b) => new Date(b.lastLoginAt).getTime() - new Date(a.lastLoginAt).getTime())
+      .slice(0, 8);
+
     const stats = {
       totalUsers: enriched.length,
       adminCount: enriched.filter((u) => u.role === 'admin').length,
       activeAccounts: enriched.filter((u) => u.accountStatus === 'active').length,
       suspendedAccounts: enriched.filter((u) => u.accountStatus === 'suspended').length,
       activeSubscriptions: enriched.filter(
-        (u) => u.subscriptionState === 'active' || u.subscriptionState === 'lifetime'
+        (u) =>
+          u.accountStatus === 'active' &&
+          ['active', 'lifetime', 'expires_today', 'expiring_3d', 'expiring_soon'].includes(
+            u.subscriptionState
+          )
       ).length,
-      expiringSoon: enriched.filter((u) => u.subscriptionState === 'expiring_soon').length,
+      expiresToday: expiringTodayList.length,
+      expiring3Days: expiring3DaysList.length,
+      expiringSoon: enriched.filter((u) =>
+        ['expires_today', 'expiring_3d', 'expiring_soon'].includes(u.subscriptionState)
+      ).length,
       expiredSubscriptions: enriched.filter((u) => u.subscriptionState === 'expired').length,
       lifetimeUsers: enriched.filter((u) => u.subscriptionState === 'lifetime').length,
+      loginsToday: enriched.filter(
+        (u) => u.lastLoginAt && new Date(u.lastLoginAt) >= todayStart
+      ).length,
+      loginsLast7Days: enriched.filter(
+        (u) => u.lastLoginAt && new Date(u.lastLoginAt) >= sevenDaysAgo
+      ).length,
+      loginsThisMonth: enriched.filter(
+        (u) => u.lastLoginAt && new Date(u.lastLoginAt) >= monthStart
+      ).length,
       totalCases: enriched.reduce((s, u) => s + u.counts.casesTotal, 0),
       activeCases: enriched.reduce((s, u) => s + u.counts.casesActive, 0),
       disposedCases: enriched.reduce((s, u) => s + u.counts.casesDisposed, 0),
@@ -157,7 +275,21 @@ router.get('/overview', async (_req, res, next) => {
       totalCollectedFees: enriched.reduce((s, u) => s + u.counts.collectedFee, 0)
     };
 
-    res.json({ stats });
+    res.json({
+      stats,
+      monthlyTrends: buckets.map(({ key, label, signups, activeLogins, casesAdded, feesCollected }) => ({
+        key,
+        label,
+        signups,
+        activeLogins,
+        casesAdded,
+        feesCollected
+      })),
+      planBreakdown,
+      expiringTodayList,
+      expiring3DaysList,
+      recentLogins
+    });
   } catch (err) {
     next(err);
   }
@@ -195,8 +327,18 @@ router.get('/users', async (req, res, next) => {
       enriched = enriched.filter(
         (u) => u.accountStatus === 'active' && u.subscriptionState !== 'expired'
       );
+    } else if (filter === 'today') {
+      enriched = enriched.filter((u) => u.subscriptionState === 'expires_today');
+    } else if (filter === '3days') {
+      enriched = enriched.filter(
+        (u) =>
+          u.subscriptionState === 'expires_today' ||
+          u.subscriptionState === 'expiring_3d'
+      );
     } else if (filter === 'expiring') {
-      enriched = enriched.filter((u) => u.subscriptionState === 'expiring_soon');
+      enriched = enriched.filter((u) =>
+        ['expires_today', 'expiring_3d', 'expiring_soon'].includes(u.subscriptionState)
+      );
     } else if (filter === 'expired') {
       enriched = enriched.filter((u) => u.subscriptionState === 'expired');
     } else if (filter === 'lifetime') {
@@ -265,8 +407,27 @@ router.patch('/users/:id/subscription', async (req, res, next) => {
       return res.status(400).json({ message: 'Expiry date must be on or after the start date.' });
     }
 
+    const rawAmount = req.body?.amountPaid;
+    let amountPaid = Number.isFinite(Number(user.subscription?.amountPaid))
+      ? Math.max(0, Number(user.subscription.amountPaid))
+      : 0;
+    if (rawAmount !== undefined && rawAmount !== null && rawAmount !== '') {
+      const parsedAmount = Number(rawAmount);
+      if (!Number.isFinite(parsedAmount) || parsedAmount < 0) {
+        return res.status(400).json({ message: 'Amount paid must be 0 or greater.' });
+      }
+      amountPaid = Math.round(parsedAmount);
+    }
+
+    const planLabel =
+      typeof req.body?.planLabel === 'string'
+        ? req.body.planLabel.trim().slice(0, 80)
+        : user.subscription?.planLabel || '';
+
     user.subscription = {
       plan,
+      planLabel,
+      amountPaid,
       startDate: startDate || user.subscription?.startDate || new Date(),
       endDate,
       notes: typeof req.body?.notes === 'string' ? req.body.notes.trim() : user.subscription?.notes || ''
