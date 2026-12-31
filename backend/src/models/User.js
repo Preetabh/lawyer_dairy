@@ -58,6 +58,7 @@ const userSchema = new mongoose.Schema(
     role: { type: String, enum: ['user', 'admin'], default: 'user', index: true },
     accountStatus: { type: String, enum: ['active', 'suspended'], default: 'active', index: true },
     lastLoginAt: { type: Date, default: null },
+    lastOpenAt: { type: Date, default: null },
     subscription: {
       plan: {
         type: String,

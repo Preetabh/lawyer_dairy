@@ -15,6 +15,7 @@ export interface UserProfile {
   accountStatus?: 'active' | 'suspended';
   createdAt?: string | null;
   lastLoginAt?: string | null;
+  lastOpenAt?: string | null;
   subscription?: {
     plan:
       | 'trial'

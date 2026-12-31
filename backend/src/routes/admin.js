@@ -114,6 +114,7 @@ function formatAdminUser(u, maps) {
     accountStatus: u.accountStatus || 'active',
     createdAt: u.createdAt || null,
     lastLoginAt: u.lastLoginAt || null,
+    lastOpenAt: u.lastOpenAt || null,
     subscription: {
       plan: sub.plan,
       planLabel: sub.planLabel,
@@ -209,7 +210,8 @@ router.get('/overview', async (_req, res, next) => {
       const sKey = monthKeyOf(u.createdAt);
       if (sKey && bucketMap.has(sKey)) bucketMap.get(sKey).signups += 1;
 
-      const lKey = monthKeyOf(u.lastLoginAt);
+      const lastActive = u.lastOpenAt || u.lastLoginAt;
+      const lKey = monthKeyOf(lastActive);
       if (lKey && bucketMap.has(lKey)) bucketMap.get(lKey).activeLogins += 1;
     }
 
@@ -236,9 +238,18 @@ router.get('/overview', async (_req, res, next) => {
       .sort((a, b) => (a.daysRemaining ?? 99) - (b.daysRemaining ?? 99));
 
     const recentLogins = enriched
-      .filter((u) => Boolean(u.lastLoginAt))
-      .sort((a, b) => new Date(b.lastLoginAt).getTime() - new Date(a.lastLoginAt).getTime())
+      .filter((u) => Boolean(u.lastOpenAt || u.lastLoginAt))
+      .sort((a, b) => {
+        const ta = new Date(a.lastOpenAt || a.lastLoginAt).getTime();
+        const tb = new Date(b.lastOpenAt || b.lastLoginAt).getTime();
+        return tb - ta;
+      })
       .slice(0, 8);
+
+    const lastActiveOf = (u) => {
+      const ts = u.lastOpenAt || u.lastLoginAt;
+      return ts ? new Date(ts) : null;
+    };
 
     const stats = {
       totalUsers: enriched.length,
@@ -259,15 +270,22 @@ router.get('/overview', async (_req, res, next) => {
       ).length,
       expiredSubscriptions: enriched.filter((u) => u.subscriptionState === 'expired').length,
       lifetimeUsers: enriched.filter((u) => u.subscriptionState === 'lifetime').length,
-      loginsToday: enriched.filter(
-        (u) => u.lastLoginAt && new Date(u.lastLoginAt) >= todayStart
-      ).length,
-      loginsLast7Days: enriched.filter(
-        (u) => u.lastLoginAt && new Date(u.lastLoginAt) >= sevenDaysAgo
-      ).length,
-      loginsThisMonth: enriched.filter(
-        (u) => u.lastLoginAt && new Date(u.lastLoginAt) >= monthStart
-      ).length,
+      loginsToday: enriched.filter((u) => {
+        const d = lastActiveOf(u);
+        return d && d >= todayStart;
+      }).length,
+      loginsLast7Days: enriched.filter((u) => {
+        const d = lastActiveOf(u);
+        return d && d >= sevenDaysAgo;
+      }).length,
+      loginsThisMonth: enriched.filter((u) => {
+        const d = lastActiveOf(u);
+        return d && d >= monthStart;
+      }).length,
+      inactive7Days: enriched.filter((u) => {
+        const d = lastActiveOf(u);
+        return !d || d < sevenDaysAgo;
+      }).length,
       totalCases: enriched.reduce((s, u) => s + u.counts.casesTotal, 0),
       activeCases: enriched.reduce((s, u) => s + u.counts.casesActive, 0),
       disposedCases: enriched.reduce((s, u) => s + u.counts.casesDisposed, 0),
@@ -350,6 +368,12 @@ router.get('/users', async (req, res, next) => {
       enriched = enriched.filter((u) => u.accountStatus === 'suspended');
     } else if (filter === 'admin') {
       enriched = enriched.filter((u) => u.role === 'admin');
+    } else if (filter === 'inactive') {
+      const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+      enriched = enriched.filter((u) => {
+        const ts = u.lastOpenAt || u.lastLoginAt;
+        return !ts || new Date(ts) < sevenDaysAgo;
+      });
     }
 
     res.json({ users: enriched });

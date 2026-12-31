@@ -71,6 +71,7 @@ function publicUser(u) {
     role,
     accountStatus: u.accountStatus || 'active',
     lastLoginAt: u.lastLoginAt || null,
+    lastOpenAt: u.lastOpenAt || null,
     createdAt: u.createdAt || null,
     subscription: {
       plan: subInfo.plan,
@@ -295,6 +296,7 @@ router.post('/register', async (req, res, next) => {
       role: isAdmin ? 'admin' : 'user',
       accountStatus: 'active',
       lastLoginAt: now,
+      lastOpenAt: now,
       subscription: isAdmin
         ? { plan: 'lifetime', planLabel: 'Platform Admin', amountPaid: 0, startDate: now, endDate: null, notes: 'Platform Admin' }
         : { plan: 'trial', planLabel: '1-Month Free Trial', amountPaid: 0, startDate: now, endDate: trialEnd, notes: '1-month free trial (first 200 launch offer)' },
@@ -340,7 +342,9 @@ router.post('/login', async (req, res, next) => {
       });
     }
 
-    user.lastLoginAt = new Date();
+    const loginNow = new Date();
+    user.lastLoginAt = loginNow;
+    user.lastOpenAt = loginNow;
     await user.save();
 
     res.json({ token: signToken(user._id), user: publicUser(user) });

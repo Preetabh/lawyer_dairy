@@ -132,6 +132,15 @@ async function protect(req, res, next) {
       }
     }
 
+    // Track lastOpenAt (throttled to once every 2 minutes to avoid extra DB writes)
+    const nowMs = Date.now();
+    const prevOpenMs = user.lastOpenAt ? new Date(user.lastOpenAt).getTime() : 0;
+    if (!prevOpenMs || nowMs - prevOpenMs > 2 * 60 * 1000) {
+      const nowDate = new Date(nowMs);
+      user.lastOpenAt = nowDate;
+      User.findByIdAndUpdate(user._id, { lastOpenAt: nowDate }).catch(() => {});
+    }
+
     req.user = user;
     next();
   } catch (err) {

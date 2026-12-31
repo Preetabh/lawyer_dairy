@@ -34,7 +34,10 @@ import {
   TrendingUp,
   Activity,
   MessageCircle,
-  CalendarClock
+  CalendarClock,
+  Copy,
+  Check,
+  Sparkles
 } from 'lucide-react';
 
 interface AdminStats {
@@ -51,6 +54,7 @@ interface AdminStats {
   loginsToday: number;
   loginsLast7Days: number;
   loginsThisMonth: number;
+  inactive7Days?: number;
   totalCases: number;
   activeCases: number;
   disposedCases: number;
@@ -94,6 +98,7 @@ interface AdminUserRow {
   accountStatus: 'active' | 'suspended';
   createdAt: string | null;
   lastLoginAt: string | null;
+  lastOpenAt?: string | null;
   subscription: {
     plan:
       | 'trial'
@@ -211,6 +216,46 @@ function addDaysIso(baseIso: string, days: number): string {
   const safeBase = Number.isNaN(base.getTime()) || base < new Date() ? new Date() : base;
   safeBase.setDate(safeBase.getDate() + days);
   return toInputDate(safeBase.toISOString());
+}
+
+function isOnlineRecently(iso?: string | null): boolean {
+  if (!iso) return false;
+  const t = new Date(iso).getTime();
+  return !Number.isNaN(t) && Date.now() - t < 24 * 60 * 60 * 1000;
+}
+
+function buildCuteTemplates(u: AdminUserRow): Array<{ id: string; label: string; text: string }> {
+  const firstName = (u.name || 'Advocate').trim();
+  const expText = u.subscription.endDate ? formatDate(u.subscription.endDate) : 'soon';
+  return [
+    {
+      id: 'miss',
+      label: 'We Miss You',
+      text: `Namaste ${firstName} ji! 😊\n\nKaafi dino se aap CourtRegister par nahi aaye — sab theek hai na? Aapki digital diary aur saare cases aapka wait kar rahe hain.\n\nKoi bhi help chahiye to bas yahin reply kar dijiye. Warm regards!\n— CourtRegister by DigentTech`
+    },
+    {
+      id: 'welcome',
+      label: 'Welcome',
+      text: `Namaste ${firstName} ji! 🙏✨\n\nCourtRegister par aapka swagat hai! Aapki smart digital diary tayar hai — daily cause list, hearing dates, fees & WhatsApp client updates sab ek jagah.\n\nKoi bhi sawaal ho to kabhi bhi message karein. Happy practicing!\n— CourtRegister by DigentTech`
+    },
+    {
+      id: 'wishes',
+      label: 'Best Wishes',
+      text: `Good morning ${firstName} ji! ☀️⚖️\n\nAaj ki sabhi hearings ke liye dher saari shubhkamnayein! CourtRegister aapke saath hai.\n\nAapka din shubh ho!\n— CourtRegister by DigentTech`
+    },
+    {
+      id: 'renew',
+      label: 'Renewal',
+      text: `Namaste ${firstName} ji! 🙂\n\nChhota sa friendly reminder — aapka CourtRegister ${PLAN_LABELS[u.subscription.plan] || ''} plan ${expText} tak valid hai. Continuous access ke liye jab chahein renew kar sakte hain.\n\nDhanyavaad!\n— CourtRegister by DigentTech`
+    }
+  ];
+}
+
+function whatsappDirectUrl(phone: string, text: string): string | null {
+  const digits = (phone || '').replace(/\D/g, '');
+  if (digits.length < 10) return null;
+  const fullPhone = digits.length === 10 ? `91${digits}` : digits;
+  return `https://wa.me/${fullPhone}?text=${encodeURIComponent(text)}`;
 }
 
 function renewalWhatsAppUrl(u: AdminUserRow): string | null {
@@ -468,6 +513,35 @@ export default function AdminView() {
   });
   const [tempPassword, setTempPassword] = useState('');
   const [saving, setSaving] = useState(false);
+
+  // Cute friendly message modal state
+  const [msgTarget, setMsgTarget] = useState<AdminUserRow | null>(null);
+  const [msgTemplateId, setMsgTemplateId] = useState('miss');
+  const [msgText, setMsgText] = useState('');
+  const [msgCopied, setMsgCopied] = useState(false);
+
+  const openCuteMessage = (row: AdminUserRow, defaultId?: string) => {
+    const templates = buildCuteTemplates(row);
+    const inactive = !row.lastOpenAt && !row.lastLoginAt
+      ? true
+      : Date.now() - new Date(row.lastOpenAt || row.lastLoginAt || 0).getTime() > 5 * 86400000;
+    const pickId = defaultId || (inactive ? 'miss' : 'wishes');
+    const chosen = templates.find((t) => t.id === pickId) || templates[0];
+    setMsgTarget(row);
+    setMsgTemplateId(chosen.id);
+    setMsgText(chosen.text);
+    setMsgCopied(false);
+  };
+
+  const handleCopyCuteMsg = async () => {
+    try {
+      await navigator.clipboard.writeText(msgText);
+      setMsgCopied(true);
+      setTimeout(() => setMsgCopied(false), 1800);
+    } catch {
+      // ignore clipboard denial
+    }
+  };
 
   const loadAdmin = useCallback(async () => {
     if (!isAdmin) {
@@ -1334,16 +1408,17 @@ export default function AdminView() {
 
         <div className="lg:col-span-7 nl-card !rounded-[12px] p-3.5 space-y-2 min-w-0">
           <div className="flex items-center justify-between gap-2">
-            <h3 className="text-[13.5px] font-semibold text-[#1B2A4A]">Recent Login Activity</h3>
+            <h3 className="text-[13.5px] font-semibold text-[#1B2A4A]">Recent Activity (Open &amp; Login)</h3>
             <Activity className="w-3.5 h-3.5 text-[#1B2A4A] shrink-0" />
           </div>
 
           {recentLogins.length === 0 ? (
-            <p className="text-[12px] text-[#4B5563] py-2">No logins recorded yet.</p>
+            <p className="text-[12px] text-[#4B5563] py-2">No activity recorded yet.</p>
           ) : (
             <div className="divide-y divide-[#E5E8EF]">
               {recentLogins.map((u) => {
                 const badge = subBadgeStyle(u);
+                const openActive = isOnlineRecently(u.lastOpenAt || u.lastLoginAt);
                 return (
                   <div
                     key={u.id}
@@ -1351,23 +1426,37 @@ export default function AdminView() {
                   >
                     <div className="flex items-center gap-2 min-w-0 flex-1">
                       <span
-                        className="w-7 h-7 rounded-full bg-[#F3F5FA] text-[#1B2A4A] text-[11px] font-semibold flex items-center justify-center shrink-0"
+                        className="relative w-7 h-7 rounded-full bg-[#F3F5FA] text-[#1B2A4A] text-[11px] font-semibold flex items-center justify-center shrink-0"
                         style={{ border: `1.5px solid ${badge.ring}` }}
                       >
                         {userInitials(u.name)}
+                        {openActive && (
+                          <span
+                            title="Active within 24h"
+                            className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-[#15803D] border-[1.5px] border-white"
+                          />
+                        )}
                       </span>
                       <div className="min-w-0 leading-tight">
                         <div className="text-[12.5px] font-semibold text-[#1B2A4A] truncate">
                           {u.name}
                         </div>
-                        <div className="text-[11px] text-[#4B5563] truncate">{u.email}</div>
+                        <div className="text-[11px] text-[#4B5563] truncate tabular-nums">
+                          Open: <strong className="text-[#15803D]">{relativeTime(u.lastOpenAt || u.lastLoginAt)}</strong> · Login: {relativeTime(u.lastLoginAt)}
+                        </div>
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-2 shrink-0">
-                      <span className="text-[11.5px] font-semibold text-[#4B5563] tabular-nums hidden sm:inline">
-                        {relativeTime(u.lastLoginAt)}
-                      </span>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => openCuteMessage(u)}
+                        title="Send friendly message"
+                        aria-label={`Send message to ${u.name}`}
+                        className="!min-h-[28px] w-8 rounded-full bg-[#15803D]/10 hover:bg-[#15803D] text-[#15803D] hover:text-white border border-[#15803D]/25 flex items-center justify-center transition"
+                      >
+                        <MessageCircle className="w-3.5 h-3.5" />
+                      </button>
                       <button
                         type="button"
                         onClick={() => openManage(u)}
@@ -1415,6 +1504,7 @@ export default function AdminView() {
               { key: 'expired', label: 'Expired' },
               { key: 'active', label: 'Active' },
               { key: 'lifetime', label: 'Lifetime' },
+              { key: 'inactive', label: `Inactive 7d+${stats?.inactive7Days ? ` (${stats.inactive7Days})` : ''}` },
               { key: 'suspended', label: 'Suspended' },
               { key: 'admin', label: 'Admins' }
             ] as const
@@ -1485,8 +1575,13 @@ export default function AdminView() {
                           <div className="text-[var(--text-small)] text-[#4B5563] truncate">
                             {row.email}
                           </div>
-                          <div className="text-[var(--text-small)] text-[#4B5563] tabular-nums">
-                            Last login: <strong className="text-[#1B2A4A]">{relativeTime(row.lastLoginAt)}</strong>
+                          <div className="text-[var(--text-small)] text-[#4B5563] tabular-nums flex flex-wrap gap-x-2.5">
+                            <span>
+                              Open: <strong className={isOnlineRecently(row.lastOpenAt) ? 'text-[#15803D]' : 'text-[#1B2A4A]'}>{relativeTime(row.lastOpenAt || row.lastLoginAt)}</strong>
+                            </span>
+                            <span>
+                              Login: <strong className="text-[#1B2A4A]">{relativeTime(row.lastLoginAt)}</strong>
+                            </span>
                           </div>
                         </div>
                       </div>
@@ -1526,14 +1621,25 @@ export default function AdminView() {
                             {row.subscription.amountPaid ? ` · ${formatINR(row.subscription.amountPaid)}` : ''}
                           </div>
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => openManage(row)}
-                          className="nl-btn-primary px-4 shrink-0"
-                        >
-                          <Settings2 className="w-4 h-4 text-[#C9A24B]" />
-                          <span>Manage</span>
-                        </button>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => openCuteMessage(row)}
+                            aria-label={`Send message to ${row.name}`}
+                            title="Send cute message"
+                            className="w-11 h-11 rounded-full bg-[#15803D] hover:bg-[#166534] text-white flex items-center justify-center shrink-0 transition"
+                          >
+                            <MessageCircle className="w-4 h-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => openManage(row)}
+                            className="nl-btn-primary px-4 shrink-0"
+                          >
+                            <Settings2 className="w-4 h-4 text-[#C9A24B]" />
+                            <span>Manage</span>
+                          </button>
+                        </div>
                       </div>
                     </div>
                   );
@@ -1546,7 +1652,7 @@ export default function AdminView() {
                   <thead>
                     <tr>
                       <th className="px-4 py-2.5 border-r">Advocate &amp; Contact</th>
-                      <th className="px-4 py-2.5 border-r">Last Login</th>
+                      <th className="px-4 py-2.5 border-r">Last Open / Login</th>
                       <th className="px-4 py-2.5 border-r">Plan &amp; Validity</th>
                       <th className="px-4 py-2.5 border-r text-center">Clients</th>
                       <th className="px-4 py-2.5 border-r text-center">Cases</th>
@@ -1578,11 +1684,17 @@ export default function AdminView() {
                             </div>
                           </td>
                           <td className="px-4 py-3 border-r border-[#E5E7EB] whitespace-nowrap tabular-nums">
-                            <div className="font-semibold text-[#1F2937]">
-                              {relativeTime(row.lastLoginAt)}
+                            <div className="flex items-center gap-1.5 text-[var(--text-small)]">
+                              <span
+                                className={`w-2 h-2 rounded-full shrink-0 ${
+                                  isOnlineRecently(row.lastOpenAt) ? 'bg-[#15803D]' : 'bg-[#9CA3AF]'
+                                }`}
+                              />
+                              <span className="text-[#4B5563]">Open:</span>
+                              <strong className="text-[#1F2937]">{relativeTime(row.lastOpenAt || row.lastLoginAt)}</strong>
                             </div>
-                            <div className="text-[var(--text-small)] text-[#4B5563]">
-                              {row.lastLoginAt ? formatDate(row.lastLoginAt) : '—'}
+                            <div className="text-[var(--text-small)] text-[#4B5563] mt-0.5 pl-3.5">
+                              Login: <strong className="text-[#1B2A4A]">{relativeTime(row.lastLoginAt)}</strong>
                             </div>
                           </td>
                           <td className="px-4 py-3 border-r border-[#E5E7EB] whitespace-nowrap">
@@ -1634,14 +1746,25 @@ export default function AdminView() {
                             </div>
                           </td>
                           <td className="px-4 py-3 text-right whitespace-nowrap">
-                            <button
-                              type="button"
-                              onClick={() => openManage(row)}
-                              className="nl-btn-primary px-4"
-                            >
-                              <Settings2 className="w-4 h-4 text-[#C9A24B]" />
-                              <span>Manage</span>
-                            </button>
+                            <div className="inline-flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => openCuteMessage(row)}
+                                title="Send friendly message"
+                                aria-label={`Send message to ${row.name}`}
+                                className="min-w-[40px] min-h-[40px] rounded-full bg-[#15803D]/10 hover:bg-[#15803D] text-[#15803D] hover:text-white border border-[#15803D]/25 flex items-center justify-center transition"
+                              >
+                                <MessageCircle className="w-4 h-4" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => openManage(row)}
+                                className="nl-btn-primary px-4"
+                              >
+                                <Settings2 className="w-4 h-4 text-[#C9A24B]" />
+                                <span>Manage</span>
+                              </button>
+                            </div>
                           </td>
                         </tr>
                       );
@@ -1942,7 +2065,20 @@ export default function AdminView() {
                     </div>
                     <div className="text-[var(--text-small)] text-[#4B5563] tabular-nums">
                       Joined: <strong>{formatDate(selected.createdAt)}</strong> · Last Login:{' '}
-                      <strong>{relativeTime(selected.lastLoginAt)} ({formatDate(selected.lastLoginAt)})</strong>
+                      <strong>{relativeTime(selected.lastLoginAt)} ({formatDate(selected.lastLoginAt)})</strong> · Last Open:{' '}
+                      <strong className={isOnlineRecently(selected.lastOpenAt) ? 'text-[#15803D]' : 'text-[#1B2A4A]'}>
+                        {relativeTime(selected.lastOpenAt || selected.lastLoginAt)}
+                      </strong>
+                    </div>
+                    <div className="pt-1">
+                      <button
+                        type="button"
+                        onClick={() => openCuteMessage(selected)}
+                        className="inline-flex items-center gap-1.5 min-h-[40px] px-4 rounded-full bg-[#15803D] hover:bg-[#166534] text-white text-[var(--text-small)] font-semibold transition"
+                      >
+                        <Sparkles className="w-3.5 h-3.5" />
+                        <span>Send Cute Message</span>
+                      </button>
                     </div>
                   </div>
 
@@ -2080,6 +2216,112 @@ export default function AdminView() {
                   )}
                 </div>
               )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Cute Friendly Message Modal / Sheet */}
+      {msgTarget && (
+        <div
+          className="fixed inset-0 z-[95] flex items-end md:items-center justify-center bg-black/55 backdrop-blur-[1px] animate-nl-backdrop"
+          onClick={() => setMsgTarget(null)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Send message to ${msgTarget.name}`}
+            className="w-full md:max-w-lg bg-white rounded-t-[26px] md:rounded-[22px] shadow-2xl overflow-hidden animate-nl-sheet"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="bg-[#1B2A4A] text-white px-5 py-3.5 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <span className="w-9 h-9 rounded-full bg-[#24375E] border border-[#C9A24B]/60 text-[#C9A24B] flex items-center justify-center shrink-0">
+                  <Sparkles className="w-4 h-4" />
+                </span>
+                <div className="min-w-0">
+                  <h2 className="text-[var(--text-body)] font-semibold text-white truncate">
+                    Send Friendly Message
+                  </h2>
+                  <p className="text-[var(--text-small)] text-[#C9A24B] truncate tabular-nums">
+                    {msgTarget.name} {msgTarget.phone ? `· ${msgTarget.phone}` : '· No phone saved'}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setMsgTarget(null)}
+                aria-label="Close message dialog"
+                className="min-w-[44px] min-h-[44px] rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center shrink-0"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-4 sm:p-5 space-y-3.5">
+              <div className="flex flex-wrap gap-1.5">
+                {buildCuteTemplates(msgTarget).map((tpl) => (
+                  <button
+                    key={tpl.id}
+                    type="button"
+                    onClick={() => {
+                      setMsgTemplateId(tpl.id);
+                      setMsgText(tpl.text);
+                      setMsgCopied(false);
+                    }}
+                    className={`!min-h-[36px] px-3 rounded-full border text-[var(--text-small)] font-semibold transition ${
+                      msgTemplateId === tpl.id
+                        ? 'bg-[#1B2A4A] border-[#1B2A4A] text-[#C9A24B]'
+                        : 'bg-[#F3F5FA] border-[#DCE1EA] text-[#1B2A4A] hover:border-[#1B2A4A]/40'
+                    }`}
+                  >
+                    {tpl.label}
+                  </button>
+                ))}
+              </div>
+
+              <textarea
+                rows={6}
+                value={msgText}
+                onChange={(e) => setMsgText(e.target.value)}
+                className="nl-input leading-relaxed"
+              />
+
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                {whatsappDirectUrl(msgTarget.phone, msgText) ? (
+                  <a
+                    href={whatsappDirectUrl(msgTarget.phone, msgText)!}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex-1 inline-flex items-center justify-center gap-2 min-h-[44px] px-5 rounded-full bg-[#15803D] hover:bg-[#166534] text-white text-[var(--text-table)] font-semibold shadow-sm transition"
+                  >
+                    <MessageCircle className="w-4 h-4" />
+                    <span>Send on WhatsApp</span>
+                  </a>
+                ) : (
+                  <div className="flex-1 text-[var(--text-small)] text-[#D97706] bg-[#D97706]/10 border border-[#D97706]/25 rounded-[12px] px-3 py-2">
+                    No phone number — copy and send via Email/Instagram.
+                  </div>
+                )}
+
+                <button
+                  type="button"
+                  onClick={handleCopyCuteMsg}
+                  className="nl-btn-outline shrink-0"
+                >
+                  {msgCopied ? (
+                    <>
+                      <Check className="w-4 h-4 text-[#15803D]" />
+                      <span className="text-[#15803D]">Copied!</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-4 h-4" />
+                      <span>Copy</span>
+                    </>
+                  )}
+                </button>
+              </div>
             </div>
           </div>
         </div>
