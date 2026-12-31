@@ -14,13 +14,21 @@
 }
 
 @layer base {
-  /* Default A− (14px root) for compact, crisp readability across screens */
+  /* Default A (old A−, 13px root) for compact, crisp readability across screens */
   html {
-    font-size: 87.5%;
+    font-size: 81.25%;
     scroll-behavior: auto;
   }
 
-  /* A−− / A− / A / A+ switcher (keeps inputs 16px and minimum text floor >= 13px) */
+  /* A− (xxs: 12px) / A (xs: 13px Default) / A+ (sm: 14px Large) */
+  html[data-font-size='xxs'] {
+    font-size: 75%;
+    --text-title: clamp(1.15rem, 1.05rem + 0.5vw, 1.45rem);
+    --text-heading: clamp(1rem, 0.95rem + 0.25vw, 1.2rem);
+    --text-table: 1rem;
+    --text-small: 1rem;
+    --text-control: 1.3333rem;
+  }
   html[data-font-size='xs'] {
     font-size: 81.25%;
     --text-title: clamp(1.2rem, 1.1rem + 0.6vw, 1.55rem);
@@ -720,4 +728,92 @@
     page-break-inside: avoid;
     page-break-after: auto;
   }
+
+  /* Authentic Indian Court A4 Application Print Mode */
+  body.nl-printing-draft * {
+    visibility: hidden !important;
+  }
+  body.nl-printing-draft .nl-a4-print-root,
+  body.nl-printing-draft .nl-a4-print-root * {
+    visibility: visible !important;
+  }
+  body.nl-printing-draft .no-print,
+  body.nl-printing-draft .no-print *,
+  body.nl-printing-draft header,
+  body.nl-printing-draft footer,
+  body.nl-printing-draft .print-footer {
+    display: none !important;
+    visibility: hidden !important;
+  }
+  body.nl-printing-draft .nl-draft-modal-shell,
+  body.nl-printing-draft .nl-draft-modal-inner {
+    position: static !important;
+    inset: auto !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    max-width: 100% !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+    transform: none !important;
+  }
+  body.nl-printing-draft .nl-a4-print-root {
+    position: fixed !important;
+    left: 0 !important;
+    top: 0 !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+  }
+  body.nl-printing-draft .nl-a4-paper {
+    border: none !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    padding: 6mm 8mm !important;
+    margin: 0 auto !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    font-family: 'Georgia', 'Times New Roman', 'Noto Sans Devanagari', serif !important;
+    color: #000000 !important;
+  }
+  body.nl-printing-draft .nl-a4-hi {
+    font-family: 'Noto Sans Devanagari', 'Mangal', 'Georgia', serif !important;
+    line-height: 1.85 !important;
+  }
+  body.nl-printing-draft .nl-a4-paper .nl-screen-only {
+    display: none !important;
+  }
+  body.nl-printing-draft .nl-a4-paper .nl-print-mirror {
+    display: block !important;
+    visibility: visible !important;
+  }
+  body.nl-printing-draft .nl-a4-paper .nl-print-mirror * {
+    visibility: visible !important;
+  }
+  body.nl-printing-draft .nl-a4-paper input,
+  body.nl-printing-draft .nl-a4-paper textarea {
+    border: none !important;
+    outline: none !important;
+    resize: none !important;
+    overflow: visible !important;
+    color: #000000 !important;
+    background: transparent !important;
+    font-family: inherit !important;
+  }
+}
+
+/* On-screen Indian Court A4 preview fonts */
+.nl-a4-en {
+  font-family: 'Georgia', 'Times New Roman', serif;
+}
+.nl-a4-hi {
+  font-family: var(--font-noto-sans-devanagari), 'Noto Sans Devanagari', 'Mangal', serif;
+}
+.nl-legal-indent {
+  text-indent: 1.5rem;
+}
+.nl-print-mirror {
+  display: none;
 }

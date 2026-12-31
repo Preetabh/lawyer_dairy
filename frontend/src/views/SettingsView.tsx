@@ -30,29 +30,30 @@ export default function SettingsPage() {
   const isHi = lang === 'hi';
 
   const [tab, setTab] = useState<Tab>('general');
-  const [fontSize, setFontSize] = useState<'xs' | 'sm' | 'md'>('sm');
+  const [fontSize, setFontSize] = useState<'xxs' | 'xs' | 'sm'>('xs');
 
   useEffect(() => {
     const saved = localStorage.getItem('cr_font_size');
-    if (saved === 'xs' || saved === 'sm' || saved === 'md') {
+    if (saved === 'xxs' || saved === 'xs' || saved === 'sm') {
       setFontSize(saved);
-    } else if (saved === 'lg') {
-      setFontSize('md');
-      document.documentElement.dataset.fontSize = 'md';
-      localStorage.setItem('cr_font_size', 'md');
-    } else {
+    } else if (saved === 'md' || saved === 'lg') {
       setFontSize('sm');
+      document.documentElement.dataset.fontSize = 'sm';
+      localStorage.setItem('cr_font_size', 'sm');
+    } else {
+      setFontSize('xs');
+      document.documentElement.dataset.fontSize = 'xs';
     }
   }, []);
 
-  const changeFontSize = (size: 'xs' | 'sm' | 'md') => {
+  const changeFontSize = (size: 'xxs' | 'xs' | 'sm') => {
     setFontSize(size);
     document.documentElement.dataset.fontSize = size;
     localStorage.setItem('cr_font_size', size);
     const labelMap = {
-      xs: 'A− (Compact)',
-      sm: 'A (Default)',
-      md: 'A+ (Large)'
+      xxs: 'A− (Compact)',
+      xs: 'A (Default)',
+      sm: 'A+ (Large)'
     };
     toast.info(`Font size set to ${labelMap[size]}`);
   };
@@ -349,9 +350,9 @@ export default function SettingsPage() {
               <div role="group" aria-label="Font size" className="grid grid-cols-3 gap-2">
                 {(
                   [
-                    { key: 'xs', label: 'A−', sub: isHi ? 'छोटा' : 'Compact' },
-                    { key: 'sm', label: 'A', sub: isHi ? 'डिफ़ॉल्ट' : 'Default' },
-                    { key: 'md', label: 'A+', sub: isHi ? 'बड़ा' : 'Large' }
+                    { key: 'xxs', label: 'A−', sub: isHi ? 'छोटा' : 'Compact' },
+                    { key: 'xs', label: 'A', sub: isHi ? 'डिफ़ॉल्ट' : 'Default' },
+                    { key: 'sm', label: 'A+', sub: isHi ? 'बड़ा' : 'Large' }
                   ] as const
                 ).map(({ key, label, sub }) => (
                   <button

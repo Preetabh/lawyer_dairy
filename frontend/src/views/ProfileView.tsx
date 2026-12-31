@@ -27,7 +27,8 @@ import {
   RefreshCw,
   ArrowUpRight,
   FileText,
-  MessageCircle
+  MessageCircle,
+  ArrowLeft
 } from 'lucide-react';
 
 const PLAN_META: Record<
@@ -54,6 +55,7 @@ export default function ProfilePage() {
     name: '',
     barCouncilNo: '',
     phone: '',
+    upiId: '',
     chamberAddress: ''
   });
   const [saving, setSaving] = useState(false);
@@ -88,6 +90,7 @@ export default function ProfilePage() {
         name: user.name || '',
         barCouncilNo: user.barCouncilNo || '',
         phone: user.phone || '',
+        upiId: user.upiId || '',
         chamberAddress: user.chamberAddress || ''
       });
     }
@@ -124,12 +127,12 @@ export default function ProfilePage() {
       );
       return;
     }
-    if (file.size > 5 * 1024 * 1024) {
-      setError(
-        isHi
-          ? 'फ़ोटो 5 MB से छोटी होनी चाहिए।'
-          : 'Profile photo must be smaller than 5 MB.'
-      );
+    if (file.size > 2 * 1024 * 1024) {
+      const msg = isHi
+        ? 'फ़ोटो 2 MB से छोटी होनी चाहिए।'
+        : 'Profile photo must be 2 MB or smaller.';
+      setError(msg);
+      alert(msg);
       return;
     }
 
@@ -342,12 +345,24 @@ export default function ProfilePage() {
       : formatDate(val);
   };
 
+  const profileTopBar = (
+    <div className="flex items-center gap-2.5 min-w-0">
+      <Link
+        href="/dashboard"
+        aria-label={isHi ? 'वापस जाएँ' : 'Back'}
+        className="w-10 h-10 rounded-full bg-[#24375E] hover:bg-[#2F4674] border border-white/15 text-white flex items-center justify-center shrink-0 transition"
+      >
+        <ArrowLeft className="w-5 h-5" />
+      </Link>
+      <h1 className="text-[var(--text-heading)] font-semibold text-white truncate">
+        {isHi ? 'मेरी प्रोफ़ाइल' : 'My Profile'}
+      </h1>
+    </div>
+  );
+
   return (
-    <AppShell>
+    <AppShell topBarContent={profileTopBar}>
       <div className="max-w-3xl mx-auto space-y-4">
-        <div>
-          <h1 className="nl-page-title">{isHi ? 'मेरी प्रोफ़ाइल' : 'My Profile'}</h1>
-        </div>
 
         {message && (
           <div className="flex items-center gap-2 rounded-[8px] border border-[#15803D]/30 bg-[#15803D]/10 px-4 py-2.5 text-[var(--text-table)] text-[#15803D]">
@@ -366,23 +381,23 @@ export default function ProfilePage() {
         )}
 
         {/* Profile Photo Card */}
-        <section className="nl-card p-5 border-l-[4px] border-l-[#1B2A4A]">
-          <div className="flex flex-col sm:flex-row sm:items-center gap-4">
-            <div className="relative shrink-0 self-start">
+        <section className="nl-card p-4 sm:p-5 border-l-[4px] border-l-[#1B2A4A]">
+          <div className="flex flex-row items-center gap-3.5 sm:gap-5">
+            <div className="relative shrink-0">
               <button
                 type="button"
                 onClick={() => (user?.avatarUrl ? setPhotoOpen(true) : fileRef.current?.click())}
                 aria-label={user?.avatarUrl ? 'View profile photo' : 'Upload profile photo'}
-                className="block rounded-full focus:outline-none focus:ring-2 focus:ring-[#C9A24B]"
+                className="block rounded-full !min-h-0 !min-w-0 focus:outline-none focus:ring-2 focus:ring-[#C9A24B]"
               >
                 {user?.avatarUrl ? (
                   <img
                     src={user.avatarUrl}
                     alt={user.name}
-                    className="w-24 h-24 rounded-full object-cover border-[3px] border-[#1B2A4A] shadow-sm bg-[#F3F5FA] hover:opacity-95 transition"
+                    className="w-20 h-20 sm:w-24 sm:h-24 rounded-full object-cover border-[3px] border-[#1B2A4A] shadow-sm bg-[#F3F5FA] hover:opacity-95 transition"
                   />
                 ) : (
-                  <div className="w-24 h-24 rounded-full bg-[#1B2A4A] border-[3px] border-[#C9A24B] flex items-center justify-center shadow-sm">
+                  <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-full bg-[#1B2A4A] border-[3px] border-[#C9A24B] flex items-center justify-center shadow-sm">
                     <span className="text-[var(--text-title)] font-semibold" style={{ color: '#C9A24B' }}>
                       {initials || 'AV'}
                     </span>
@@ -394,14 +409,15 @@ export default function ProfilePage() {
                 disabled={uploadingPhoto}
                 onClick={() => fileRef.current?.click()}
                 aria-label={user?.avatarUrl ? (isHi ? 'फ़ोटो एडिट करें' : 'Edit photo') : (isHi ? 'फ़ोटो अपलोड करें' : 'Upload photo')}
-                className="absolute bottom-0 right-0 w-9 h-9 rounded-full bg-[#1B2A4A] border-2 border-white text-[#C9A24B] flex items-center justify-center shadow hover:bg-[#24375E] transition"
+                className="absolute -bottom-0.5 -right-0.5 !w-8 !h-8 !min-w-0 !min-h-0 rounded-full bg-[#1B2A4A] border-2 border-white flex items-center justify-center shadow hover:bg-[#24375E] transition"
+                style={{ color: '#C9A24B' }}
               >
                 {uploadingPhoto ? (
-                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
                 ) : user?.avatarUrl ? (
-                  <Pencil className="w-4 h-4" />
+                  <Pencil className="w-3.5 h-3.5" />
                 ) : (
-                  <Camera className="w-4 h-4" />
+                  <Camera className="w-3.5 h-3.5" />
                 )}
               </button>
               <input
@@ -413,10 +429,10 @@ export default function ProfilePage() {
               />
             </div>
 
-            <div className="flex-1 min-w-0 space-y-2">
+            <div className="flex-1 min-w-0 space-y-1.5">
               <div>
                 <h2 className="nl-section-heading truncate">{user?.name}</h2>
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mt-1 text-[var(--text-small)] text-[#4B5563]">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 mt-0.5 text-xs sm:text-sm text-[#4B5563]">
                   <span className="inline-flex items-center gap-1 min-w-0">
                     <Mail className="w-3.5 h-3.5 shrink-0" />
                     <span className="truncate">{user?.email}</span>
@@ -430,45 +446,19 @@ export default function ProfilePage() {
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2 pt-1">
-                <button
-                  type="button"
-                  disabled={uploadingPhoto}
-                  onClick={() => fileRef.current?.click()}
-                  className="nl-btn-primary"
-                >
-                  {user?.avatarUrl ? (
-                    <Pencil className="w-4 h-4 text-[#C9A24B]" />
-                  ) : (
-                    <Camera className="w-4 h-4 text-[#C9A24B]" />
-                  )}
-                  {uploadingPhoto
-                    ? isHi
-                      ? 'अपलोड हो रहा है…'
-                      : 'Uploading…'
-                    : user?.avatarUrl
-                    ? isHi
-                      ? 'फ़ोटो एडिट करें'
-                      : 'Edit Photo'
-                    : isHi
-                    ? 'फ़ोटो अपलोड करें'
-                    : 'Upload Photo'}
-                </button>
-                {user?.avatarUrl && (
+              {user?.avatarUrl && (
+                <div className="pt-0.5">
                   <button
                     type="button"
                     disabled={uploadingPhoto}
                     onClick={handleRemovePhoto}
-                    className="nl-btn-outline text-[#B91C1C] border-[#B91C1C]/30 hover:bg-[#B91C1C]/5"
+                    className="nl-btn-outline !min-h-[34px] !px-3 !py-1 !text-xs text-[#B91C1C] border-[#B91C1C]/30 hover:bg-[#B91C1C]/5"
                   >
-                    <Trash2 className="w-4 h-4" />
-                    {isHi ? 'हटाएँ' : 'Remove'}
+                    <Trash2 className="w-3.5 h-3.5" />
+                    {isHi ? 'फ़ोटो हटाएँ' : 'Remove Photo'}
                   </button>
-                )}
-              </div>
-              <p className="text-[var(--text-small)] text-[#4B5563]">
-                {isHi ? 'JPG, PNG या WEBP · अधिकतम 5 MB' : 'JPG, PNG, or WEBP · Max 5 MB'}
-              </p>
+                </div>
+              )}
             </div>
           </div>
         </section>
@@ -513,62 +503,16 @@ export default function ProfilePage() {
             </div>
           </div>
 
-          <div className="p-4 sm:p-5 space-y-4">
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 tabular-nums">
-              <div className="rounded-[12px] bg-[#F8F9FC] border border-[#E5E8EF] p-3 min-w-0">
-                <div className="flex items-center gap-1.5 text-[var(--text-small)] text-[#4B5563]">
-                  <IndianRupee className="w-3.5 h-3.5 text-[#1B2A4A] shrink-0" />
-                  <span className="truncate">{isHi ? 'प्लान शुल्क' : 'Plan Fee'}</span>
-                </div>
-                <div className="text-[var(--text-body)] font-semibold text-[#1B2A4A] mt-1 truncate">
-                  {feeDisplay}
-                </div>
-              </div>
-
-              <div className="rounded-[12px] bg-[#F8F9FC] border border-[#E5E8EF] p-3 min-w-0">
-                <div className="flex items-center gap-1.5 text-[var(--text-small)] text-[#4B5563]">
-                  <CalendarDays className="w-3.5 h-3.5 text-[#1B2A4A] shrink-0" />
-                  <span className="truncate">{isHi ? 'शुरू तारीख' : 'Valid From'}</span>
-                </div>
-                <div className="text-[var(--text-table)] font-semibold text-[#1B2A4A] mt-1 truncate">
-                  {fmtPlanDate(sub?.startDate || user?.createdAt)}
-                </div>
-              </div>
-
-              <div className="rounded-[12px] bg-[#F8F9FC] border border-[#E5E8EF] p-3 min-w-0">
-                <div className="flex items-center gap-1.5 text-[var(--text-small)] text-[#4B5563]">
-                  <CalendarDays className="w-3.5 h-3.5 text-[#1B2A4A] shrink-0" />
-                  <span className="truncate">{isHi ? 'वैधता तक' : 'Valid Until'}</span>
-                </div>
-                <div className="text-[var(--text-table)] font-semibold text-[#1B2A4A] mt-1 truncate">
-                  {subState === 'lifetime' || !sub?.endDate
-                    ? isHi
-                      ? 'कोई समाप्ति नहीं'
-                      : 'No Expiry'
-                    : fmtPlanDate(sub.endDate)}
-                </div>
-              </div>
-
-              <div className="rounded-[12px] bg-[#F8F9FC] border border-[#E5E8EF] p-3 min-w-0">
-                <div className="flex items-center gap-1.5 text-[var(--text-small)] text-[#4B5563]">
-                  <Clock className="w-3.5 h-3.5 text-[#1B2A4A] shrink-0" />
-                  <span className="truncate">{isHi ? 'शेष समय' : 'Remaining'}</span>
-                </div>
-                <div
-                  className="text-[var(--text-table)] font-semibold mt-1 truncate"
-                  style={{ color: statusBadge.barColor }}
-                >
-                  {remainingText}
-                </div>
-              </div>
-            </div>
-
-            {subState !== 'lifetime' && sub?.endDate && (
+          <div className="p-4 sm:p-5 space-y-3.5">
+            {subState !== 'lifetime' && sub?.endDate ? (
               <div className="space-y-1.5">
-                <div className="flex items-center justify-between text-[var(--text-small)] text-[#4B5563]">
-                  <span>{isHi ? 'वैधता प्रगति' : 'Plan Validity Remaining'}</span>
-                  <span className="font-semibold tabular-nums" style={{ color: statusBadge.barColor }}>
-                    {progressPct}%
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm">
+                  <span className="font-semibold" style={{ color: statusBadge.barColor }}>
+                    {remainingText}
+                    <span className="font-normal text-[#4B5563]"> · {feeDisplay}</span>
+                  </span>
+                  <span className="text-[#4B5563] font-medium tabular-nums whitespace-nowrap">
+                    {isHi ? `${fmtPlanDate(sub.endDate)} तक वैध` : `Valid till ${fmtPlanDate(sub.endDate)}`}
                   </span>
                 </div>
                 <div className="h-2.5 rounded-full bg-[#F3F5FA] border border-[#E5E8EF] overflow-hidden">
@@ -581,17 +525,19 @@ export default function ProfilePage() {
                   />
                 </div>
               </div>
+            ) : (
+              <div className="flex items-center justify-between text-xs sm:text-sm">
+                <span className="font-semibold" style={{ color: statusBadge.barColor }}>
+                  {remainingText}
+                </span>
+                <span className="text-[#4B5563] font-medium tabular-nums">{feeDisplay}</span>
+              </div>
             )}
 
             {sub?.notes && (
-              <div className="flex items-start gap-2 rounded-[12px] bg-[#F3F5FA] border border-[#DCE1EA] px-3.5 py-2.5 text-[var(--text-small)] text-[#1F2937]">
-                <FileText className="w-4 h-4 text-[#1B2A4A] shrink-0 mt-0.5" />
-                <div className="min-w-0">
-                  <span className="font-semibold text-[#1B2A4A]">
-                    {isHi ? 'प्लान विवरण / भुगतान संदर्भ: ' : 'Remarks / Payment Ref: '}
-                  </span>
-                  <span>{sub.notes}</span>
-                </div>
+              <div className="flex items-start gap-2 rounded-[12px] bg-[#F3F5FA] border border-[#DCE1EA] px-3.5 py-2 text-xs text-[#4B5563]">
+                <FileText className="w-3.5 h-3.5 text-[#1B2A4A] shrink-0 mt-0.5" />
+                <span className="min-w-0">{sub.notes}</span>
               </div>
             )}
 
@@ -694,6 +640,23 @@ export default function ProfilePage() {
                 className="nl-input tabular-nums"
               />
             </div>
+          </div>
+
+          <div>
+            <label className="nl-label" htmlFor="prof-upi">
+              <span className="inline-flex items-center gap-1">
+                <IndianRupee className="w-3.5 h-3.5" />
+                {isHi ? 'UPI ID (फीस रिमाइंडर हेतु)' : 'UPI ID (for WhatsApp Fee Reminders)'}
+              </span>
+            </label>
+            <input
+              id="prof-upi"
+              type="text"
+              value={form.upiId}
+              onChange={(e) => setForm({ ...form, upiId: e.target.value })}
+              placeholder="advocate@okaxis / 9811000000@ybl"
+              className="nl-input"
+            />
           </div>
 
           <div>

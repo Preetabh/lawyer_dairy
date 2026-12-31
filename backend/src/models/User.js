@@ -50,6 +50,7 @@ const userSchema = new mongoose.Schema(
     passwordHash: { type: String, required: true },
     barCouncilNo: { type: String, default: '', trim: true },
     phone: { type: String, default: '', trim: true },
+    upiId: { type: String, default: '', trim: true },
     chamberAddress: { type: String, default: '', trim: true },
     avatarUrl: { type: String, default: '', trim: true },
     avatarPublicId: { type: String, default: '', trim: true },

@@ -14,7 +14,12 @@ import {
   getToken,
   toInputDate
 } from '@/lib/api';
-import { buildWhatsAppUrl } from '@/lib/whatsapp';
+import {
+  buildWhatsAppUrl,
+  buildFeeReceiptWhatsAppUrl,
+  buildFeeReminderWhatsAppUrl
+} from '@/lib/whatsapp';
+import { CourtApplicationGenerator } from '@/components/CourtApplicationGenerator';
 import {
   ArrowLeft,
   CalendarPlus,
@@ -34,7 +39,10 @@ import {
   Users,
   Paperclip,
   Plus,
-  StickyNote
+  StickyNote,
+  Pencil,
+  Send,
+  X
 } from 'lucide-react';
 
 interface HearingEntry {
@@ -79,6 +87,7 @@ interface FeeTxn {
   _id: string;
   amount: number;
   date: string;
+  paymentType?: 'Advance' | 'Appearance Fee' | 'Clerk/Typing Expense' | 'Final';
   mode: string;
   receiptNo: string;
   remarks: string;
@@ -102,6 +111,11 @@ export default function CaseDetailPage() {
   const [item, setItem] = useState<CaseDetail | null>(null);
   const [fees, setFees] = useState<FeeTxn[]>([]);
   const [docs, setDocs] = useState<CaseDoc[]>([]);
+  const [draftModalOpen, setDraftModalOpen] = useState(false);
+  const [editingTotalFee, setEditingTotalFee] = useState(false);
+  const [totalFeeInput, setTotalFeeInput] = useState('');
+  const [savingTotalFee, setSavingTotalFee] = useState(false);
+  const [quickUpi, setQuickUpi] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -125,9 +139,10 @@ export default function CaseDetailPage() {
   });
   const [savingRoll, setSavingRoll] = useState(false);
 
-  // Fee form
+  // Fee form (supports payment types & notes)
   const [feeForm, setFeeForm] = useState({
     amount: '',
+    paymentType: 'Advance',
     mode: 'UPI',
     date: toInputDate(new Date().toISOString()),
     remarks: ''
@@ -243,7 +258,9 @@ export default function CaseDetailPage() {
         body: JSON.stringify({
           caseId: id,
           clientId: item?.client?._id || null,
+          totalDecidedFee: item?.agreedFee || 0,
           amount: Number(feeForm.amount),
+          paymentType: feeForm.paymentType,
           mode: feeForm.mode,
           date: feeForm.date,
           remarks: feeForm.remarks
@@ -251,16 +268,50 @@ export default function CaseDetailPage() {
       });
       setFeeForm({
         amount: '',
+        paymentType: 'Advance',
         mode: 'UPI',
         date: toInputDate(new Date().toISOString()),
         remarks: ''
       });
-      setNotice('Payment recorded in ledger.');
+      setShowFeeForm(false);
+      setNotice('Payment / expense recorded in ledger.');
       loadDetail();
     } catch (err: any) {
       setError(err.message || 'Failed to record payment');
     } finally {
       setSavingFee(false);
+    }
+  };
+
+  const handleSaveTotalFee = async () => {
+    const val = Number(totalFeeInput);
+    if (Number.isNaN(val) || val < 0) {
+      setError('Enter a valid non-negative Total Decided Fee.');
+      return;
+    }
+    setSavingTotalFee(true);
+    try {
+      await apiFetch(`/cases/${id}`, {
+        method: 'PUT',
+        body: JSON.stringify({ agreedFee: val })
+      });
+      setEditingTotalFee(false);
+      setNotice('Total Decided Fee updated.');
+      loadDetail();
+    } catch (err: any) {
+      setError(err.message || 'Could not update Total Fee');
+    } finally {
+      setSavingTotalFee(false);
+    }
+  };
+
+  const handleDeleteFee = async (feeId: string) => {
+    if (!confirm('Delete this fee entry?')) return;
+    try {
+      await apiFetch(`/fees/${feeId}`, { method: 'DELETE' });
+      loadDetail();
+    } catch (err: any) {
+      setError(err.message || 'Could not delete fee entry');
     }
   };
 
@@ -448,71 +499,78 @@ export default function CaseDetailPage() {
         </div>
       )}
 
-      {/* Sleek Compact Gradient Hero Card (Case No. & Court live in Navy top bar) */}
-      <div className="nl-hero-card p-3.5 sm:p-5 mb-3">
-        <h1 className="text-[var(--text-heading)] sm:text-[var(--text-title)] font-semibold text-white leading-snug">
+      {/* Compact Gradient Hero Card */}
+      <div className="nl-hero-card p-3 sm:p-4 mb-2.5">
+        <h1 className="text-[var(--text-heading)] sm:text-[var(--text-title)] font-semibold text-white leading-snug line-clamp-2">
           {item.title}
         </h1>
 
-        {/* Compact Status / Stage / Date Pills + Right-Aligned Dispose Action */}
-        <div className="flex items-end justify-between gap-2 mt-2.5">
-          <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 border border-white/25 px-2.5 py-0.5 text-[var(--text-small)] font-semibold text-white whitespace-nowrap">
-              <span
-                className="w-1.5 h-1.5 rounded-full shrink-0"
-                style={{
-                  backgroundColor:
-                    item.status === 'Disposed'
-                      ? '#4ADE80'
-                      : item.status === 'Stay'
-                      ? '#F87171'
-                      : item.status === 'Adjourned'
-                      ? '#FBBF24'
-                      : '#60A5FA'
-                }}
-              />
-              {item.status}
-            </span>
-            <span className="inline-flex items-center rounded-full bg-white/15 border border-white/20 px-2.5 py-0.5 text-[var(--text-small)] font-normal text-white whitespace-nowrap">
-              {item.stage}
-            </span>
-            <span className="inline-flex items-center rounded-full bg-white/15 border border-white/20 px-2.5 py-0.5 text-[var(--text-small)] font-normal text-white tabular-nums whitespace-nowrap">
-              {item.nextHearingDate
-                ? `${item.status === 'Disposed' ? 'Last' : 'Next'}: ${new Date(
-                    item.nextHearingDate
-                  ).toLocaleDateString('en-IN', {
-                    day: '2-digit',
-                    month: 'short',
-                    year: '2-digit'
-                  })}`
-                : 'No date set'}
-            </span>
-          </div>
-
-          {item.status !== 'Disposed' && (
-            <button
-              type="button"
-              onClick={handleDisposeCase}
-              aria-label="Mark Disposed"
-              title="Mark Disposed"
-              className="shrink-0 min-h-[44px] px-3 rounded-full bg-[#15803D] hover:bg-[#166534] border border-white/20 text-white inline-flex items-center justify-center gap-1.5 text-[var(--text-small)] font-semibold shadow-sm active:scale-95 transition whitespace-nowrap"
-            >
-              <CheckCircle2 className="w-4 h-4 shrink-0" />
-              <span>Dispose</span>
-            </button>
-          )}
+        <div className="flex flex-wrap items-center gap-1.5 mt-2">
+          <span className="inline-flex items-center gap-1 rounded-full bg-white/15 border border-white/25 px-2 py-0.5 text-xs font-semibold text-white whitespace-nowrap">
+            <span
+              className="w-1.5 h-1.5 rounded-full shrink-0"
+              style={{
+                backgroundColor:
+                  item.status === 'Disposed'
+                    ? '#4ADE80'
+                    : item.status === 'Stay'
+                    ? '#F87171'
+                    : item.status === 'Adjourned'
+                    ? '#FBBF24'
+                    : '#60A5FA'
+              }}
+            />
+            {item.status}
+          </span>
+          <span className="inline-flex items-center rounded-full bg-white/15 border border-white/20 px-2 py-0.5 text-xs text-white whitespace-nowrap">
+            {item.stage}
+          </span>
+          <span className="inline-flex items-center rounded-full bg-white/15 border border-white/20 px-2 py-0.5 text-xs text-white tabular-nums whitespace-nowrap">
+            {item.nextHearingDate
+              ? `${item.status === 'Disposed' ? 'Last' : 'Next'}: ${new Date(
+                  item.nextHearingDate
+                ).toLocaleDateString('en-IN', {
+                  day: '2-digit',
+                  month: 'short',
+                  year: '2-digit'
+                })}`
+              : 'No date'}
+          </span>
         </div>
 
-        <div className="mt-2.5 pt-2.5 border-t border-white/15 flex items-center justify-between gap-2 text-[var(--text-small)] text-white/90">
-          <span className="truncate">
-            Client:{' '}
+        <div className="mt-2 pt-2 border-t border-white/15 flex items-center justify-between gap-2 text-xs text-white/90">
+          <span className="truncate min-w-0">
             <strong className="font-semibold text-white">
               {item.client?.name || item.partyNames || '—'}
             </strong>
+            {' · '}
+            <span className="font-semibold tabular-nums" style={{ color: '#C9A24B' }}>
+              {due > 0 ? `Due ${formatINR(due)}` : 'Settled'}
+            </span>
           </span>
-          <span className="font-semibold tabular-nums text-[#C9A24B] shrink-0 whitespace-nowrap">
-            {due > 0 ? `Due ${formatINR(due)}` : 'Fee Settled'}
-          </span>
+
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => setDraftModalOpen(true)}
+              aria-label="Draft application"
+              className="inline-flex items-center gap-1 min-h-[34px] px-3 rounded-full bg-[#C9A24B] hover:bg-[#D4B365] text-[#1B2A4A] text-xs font-semibold shadow-sm transition active:scale-95 whitespace-nowrap"
+            >
+              <FileText className="w-3.5 h-3.5" />
+              <span>{lang === 'hi' ? 'ड्राफ़्ट' : 'Draft'}</span>
+            </button>
+            {item.status !== 'Disposed' && (
+              <button
+                type="button"
+                onClick={handleDisposeCase}
+                aria-label="Mark Disposed"
+                className="inline-flex items-center gap-1 min-h-[34px] px-3 rounded-full bg-[#15803D] hover:bg-[#166534] border border-white/20 text-white text-xs font-semibold shadow-sm transition active:scale-95 whitespace-nowrap"
+              >
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                <span>Dispose</span>
+              </button>
+            )}
+          </div>
         </div>
       </div>
 
@@ -977,108 +1035,277 @@ export default function CaseDetailPage() {
         </div>
       )}
 
-      {/* TAB 2: FEES — Clean CTA + Collapsible Payment Form + Crisp Rows */}
-      {activeTab === 'fees' && (
-        <div className="space-y-3.5 animate-nl-step">
-          <div className="grid grid-cols-3 gap-2">
-            <div className="rounded-[20px] bg-white border border-[#E5E8EF] p-3 text-center shadow-sm">
-              <div className="text-[var(--text-small)] text-[#4B5563]">Agreed</div>
-              <div className="text-[var(--text-body)] font-semibold text-[#1B2A4A] tabular-nums">
-                {formatINR(item.agreedFee)}
-              </div>
-            </div>
-            <div className="rounded-[20px] bg-[#15803D]/[0.06] border border-[#15803D]/25 p-3 text-center">
-              <div className="text-[var(--text-small)] text-[#15803D]">Paid</div>
-              <div className="text-[var(--text-body)] font-semibold text-[#15803D] tabular-nums">
-                {formatINR(item.paidFee)}
-              </div>
-            </div>
-            <div className="rounded-[20px] bg-[#B91C1C]/[0.06] border border-[#B91C1C]/25 p-3 text-center">
-              <div className="text-[var(--text-small)] text-[#B91C1C]">Due</div>
-              <div className="text-[var(--text-body)] font-semibold text-[#B91C1C] tabular-nums">
-                {formatINR(due)}
-              </div>
-            </div>
-          </div>
+      {/* TAB 2: FEES — Case-Wise Fee Ledger + WhatsApp Receipt & UPI Reminder */}
+      {activeTab === 'fees' && (() => {
+        const effectiveUpi = (quickUpi || user?.upiId || '').trim();
+        const reminderUrl =
+          due > 0
+            ? buildFeeReminderWhatsAppUrl({
+                phone,
+                clientName: item.client?.name || item.partyNames,
+                caseNumber: item.caseNumber,
+                totalFee: item.agreedFee || 0,
+                totalPaid: paid,
+                pendingBalance: due,
+                advocateName: user?.name,
+                upiId: effectiveUpi
+              })
+            : null;
 
-          <button
-            type="button"
-            onClick={() => setShowFeeForm((v) => !v)}
-            className="w-full min-h-[52px] rounded-full bg-[#1B2A4A] hover:bg-[#24375E] text-white text-[var(--text-body)] font-semibold shadow-[0_6px_18px_rgba(27,42,74,0.22)] inline-flex items-center justify-center gap-2 active:scale-[0.98] transition"
-          >
-            <Plus className="w-5 h-5 text-[#C9A24B]" />
-            {showFeeForm ? 'Close form' : 'Record payment'}
-          </button>
+        return (
+          <div className="space-y-3.5 animate-nl-step">
+            {/* Case Financial Summary Card: Total Fee | Total Paid | Pending Balance */}
+            <div className="rounded-[22px] bg-white border border-[#DCE1EA] shadow-sm p-4 space-y-3">
+              <div className="grid grid-cols-3 gap-2">
+                <div className="rounded-[16px] bg-[#F8F9FC] border border-[#E5E8EF] p-3 text-center">
+                  <div className="text-[11px] sm:text-xs text-[#4B5563] flex items-center justify-center gap-1">
+                    <span>Total Fee</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setTotalFeeInput(String(item.agreedFee || 0));
+                        setEditingTotalFee((v) => !v);
+                      }}
+                      title="Edit Total Decided Fee"
+                      className="text-[#1B2A4A] hover:opacity-70"
+                    >
+                      <Pencil className="w-3 h-3" />
+                    </button>
+                  </div>
+                  <div className="text-sm sm:text-base font-semibold text-[#1B2A4A] tabular-nums mt-0.5">
+                    {formatINR(item.agreedFee)}
+                  </div>
+                </div>
+                <div className="rounded-[16px] bg-[#15803D]/[0.06] border border-[#15803D]/25 p-3 text-center">
+                  <div className="text-[11px] sm:text-xs text-[#15803D]">Total Paid</div>
+                  <div className="text-sm sm:text-base font-semibold text-[#15803D] tabular-nums mt-0.5">
+                    {formatINR(item.paidFee)}
+                  </div>
+                </div>
+                <div className="rounded-[16px] bg-[#B91C1C]/[0.06] border border-[#B91C1C]/25 p-3 text-center">
+                  <div className="text-[11px] sm:text-xs text-[#B91C1C]">Pending Balance</div>
+                  <div className="text-sm sm:text-base font-semibold text-[#B91C1C] tabular-nums mt-0.5">
+                    {formatINR(due)}
+                  </div>
+                </div>
+              </div>
 
-          {showFeeForm && (
-            <div className="nl-card p-4 animate-nl-expand">
-              <form onSubmit={handleAddFee} className="space-y-3">
-                <div className="grid grid-cols-2 gap-2.5">
+              {editingTotalFee && (
+                <div className="flex items-center gap-2 pt-1">
                   <input
                     type="number"
-                    min="1"
+                    min="0"
                     inputMode="numeric"
-                    required
-                    value={feeForm.amount}
-                    onChange={(e) => setFeeForm({ ...feeForm, amount: e.target.value })}
-                    placeholder="Amount (₹)"
-                    className="nl-input tabular-nums"
+                    value={totalFeeInput}
+                    onChange={(e) => setTotalFeeInput(e.target.value)}
+                    placeholder="Enter Total Decided Fee (₹)"
+                    className="nl-input tabular-nums flex-1"
                   />
-                  <CustomSelect
-                    label="Payment Mode"
-                    value={feeForm.mode}
-                    onChange={(val) => setFeeForm({ ...feeForm, mode: val })}
-                    options={['UPI', 'Bank Transfer', 'Cash', 'Cheque', 'Online']}
-                  />
+                  <button
+                    type="button"
+                    onClick={handleSaveTotalFee}
+                    disabled={savingTotalFee}
+                    className="nl-btn-primary !min-h-[42px] !px-4 !text-xs shrink-0"
+                  >
+                    {savingTotalFee ? 'Saving…' : 'Save'}
+                  </button>
                 </div>
-                <input
-                  type="date"
-                  value={feeForm.date}
-                  onChange={(e) => setFeeForm({ ...feeForm, date: e.target.value })}
-                  className="nl-input tabular-nums"
-                />
-                <input
-                  type="text"
-                  value={feeForm.remarks}
-                  onChange={(e) => setFeeForm({ ...feeForm, remarks: e.target.value })}
-                  placeholder="Remarks (e.g. Drafting instalment)"
-                  className="nl-input"
-                />
-                <button type="submit" disabled={savingFee} className="nl-btn-primary w-full">
-                  {savingFee ? 'Recording…' : 'Save Payment'}
-                </button>
-              </form>
-            </div>
-          )}
+              )}
 
-          {fees.length === 0 ? (
-            <div className="py-8 text-center text-[var(--text-table)] text-[#4B5563]">
-              No payments recorded yet.
-            </div>
-          ) : (
-            <div className="space-y-2.5">
-              {fees.map((f) => (
-                <div
-                  key={f._id}
-                  className="rounded-[20px] bg-white border border-[#E5E8EF] shadow-sm px-4 py-3.5 flex items-center justify-between gap-3"
-                >
-                  <div className="min-w-0">
-                    <div className="font-semibold text-[var(--text-table)] text-[#1B2A4A] tabular-nums">
-                      {formatDate(f.date)} · {f.mode}
-                    </div>
-                    <div className="text-[var(--text-small)] text-[#4B5563] tabular-nums truncate">
-                      {f.receiptNo} {f.remarks && `· ${f.remarks}`}
-                    </div>
-                  </div>
-                  <div className="font-semibold text-[var(--text-body)] text-[#15803D] tabular-nums shrink-0">
-                    {formatINR(f.amount)}
-                  </div>
+              {/* 1-Click Send Fee Reminder with UPI ID */}
+              {due > 0 && (
+                <div className="pt-2 border-t border-[#E5E8EF] flex flex-col sm:flex-row sm:items-center gap-2">
+                  {!user?.upiId && (
+                    <input
+                      type="text"
+                      value={quickUpi}
+                      onChange={(e) => setQuickUpi(e.target.value)}
+                      placeholder="Optional UPI ID (e.g. adv@okaxis)"
+                      className="nl-input !min-h-[40px] !py-1.5 text-xs flex-1"
+                    />
+                  )}
+                  {reminderUrl ? (
+                    <a
+                      href={reminderUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center justify-center gap-1.5 min-h-[42px] px-4 rounded-full bg-[#15803D] hover:bg-[#166534] text-white text-xs sm:text-sm font-semibold shadow-sm transition whitespace-nowrap"
+                    >
+                      <Send className="w-4 h-4" />
+                      <span>
+                        {effectiveUpi
+                          ? 'Send Fee Reminder (with UPI)'
+                          : 'Send Fee Reminder'}
+                      </span>
+                    </a>
+                  ) : (
+                    <span className="text-xs text-[#4B5563]">
+                      Add client phone number to send WhatsApp fee reminder.
+                    </span>
+                  )}
                 </div>
-              ))}
+              )}
             </div>
-          )}
-        </div>
-      )}
+
+            <button
+              type="button"
+              onClick={() => setShowFeeForm((v) => !v)}
+              className="nl-btn-primary w-full !min-h-[50px]"
+            >
+              <Plus className="w-5 h-5" style={{ color: '#C9A24B' }} />
+              <span>{showFeeForm ? 'Close Form' : '+ Add Payment / Expense'}</span>
+            </button>
+
+            {showFeeForm && (
+              <div className="nl-card p-4 animate-nl-expand">
+                <form onSubmit={handleAddFee} className="space-y-3">
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <div>
+                      <label className="nl-label">Amount (₹)</label>
+                      <input
+                        type="number"
+                        min="1"
+                        inputMode="numeric"
+                        required
+                        value={feeForm.amount}
+                        onChange={(e) => setFeeForm({ ...feeForm, amount: e.target.value })}
+                        placeholder="e.g. 5000"
+                        className="nl-input tabular-nums"
+                      />
+                    </div>
+                    <div>
+                      <label className="nl-label">Payment Mode</label>
+                      <CustomSelect
+                        label="Payment Mode"
+                        value={feeForm.mode}
+                        onChange={(val) => setFeeForm({ ...feeForm, mode: val })}
+                        options={['UPI', 'Cash', 'Bank']}
+                      />
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <div>
+                      <label className="nl-label">Payment Type</label>
+                      <CustomSelect
+                        label="Payment Type"
+                        value={feeForm.paymentType}
+                        onChange={(val) => setFeeForm({ ...feeForm, paymentType: val })}
+                        options={[
+                          'Advance',
+                          'Appearance Fee',
+                          'Clerk/Typing Expense',
+                          'Final'
+                        ]}
+                      />
+                    </div>
+                    <div>
+                      <label className="nl-label">Date</label>
+                      <input
+                        type="date"
+                        value={feeForm.date}
+                        onChange={(e) => setFeeForm({ ...feeForm, date: e.target.value })}
+                        className="nl-input tabular-nums"
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="nl-label">Notes</label>
+                    <input
+                      type="text"
+                      value={feeForm.remarks}
+                      onChange={(e) => setFeeForm({ ...feeForm, remarks: e.target.value })}
+                      placeholder="e.g. Bail appearance / clerk & typing charges"
+                      className="nl-input"
+                    />
+                  </div>
+                  <button type="submit" disabled={savingFee} className="nl-btn-primary w-full">
+                    {savingFee ? 'Recording…' : 'Save Entry'}
+                  </button>
+                </form>
+              </div>
+            )}
+
+            {fees.length === 0 ? (
+              <div className="py-8 text-center text-sm text-[#4B5563]">
+                No payments or expenses recorded yet.
+              </div>
+            ) : (
+              <div className="space-y-2.5">
+                {fees.map((f) => {
+                  const receiptWaUrl = buildFeeReceiptWhatsAppUrl({
+                    phone,
+                    clientName: item.client?.name || item.partyNames,
+                    caseNumber: item.caseNumber,
+                    amount: f.amount,
+                    paymentMode: f.mode,
+                    totalPaid: paid,
+                    pendingBalance: due,
+                    advocateName: user?.name
+                  });
+                  const isExpense = f.paymentType === 'Clerk/Typing Expense';
+                  return (
+                    <div
+                      key={f._id}
+                      className="rounded-[20px] bg-white border border-[#E5E8EF] shadow-sm px-4 py-3.5 space-y-2.5"
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0 space-y-1">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span
+                              className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold border ${
+                                isExpense
+                                  ? 'bg-[#D97706]/10 border-[#D97706]/30 text-[#D97706]'
+                                  : 'bg-[#2563EB]/10 border-[#2563EB]/25 text-[#2563EB]'
+                              }`}
+                            >
+                              {f.paymentType || 'Advance'}
+                            </span>
+                            <span className="font-semibold text-xs sm:text-sm text-[#1B2A4A] tabular-nums">
+                              {formatDate(f.date)} · {f.mode}
+                            </span>
+                          </div>
+                          <div className="text-xs text-[#4B5563] tabular-nums">
+                            {f.receiptNo} {f.remarks && `· ${f.remarks}`}
+                          </div>
+                        </div>
+                        <div className="font-semibold text-base text-[#15803D] tabular-nums shrink-0">
+                          {formatINR(f.amount)}
+                        </div>
+                      </div>
+
+                      <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#F3F5FA]">
+                        {receiptWaUrl ? (
+                          <a
+                            href={receiptWaUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1.5 rounded-full bg-[#15803D] hover:bg-[#166534] text-white px-3.5 py-1.5 text-xs font-semibold transition"
+                          >
+                            <MessageCircle className="w-3.5 h-3.5" />
+                            <span>Send Receipt on WhatsApp</span>
+                          </a>
+                        ) : (
+                          <span className="text-[11px] text-[#4B5563]">
+                            No client phone saved
+                          </span>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteFee(f._id)}
+                          aria-label="Delete entry"
+                          className="w-8 h-8 rounded-full hover:bg-[#B91C1C]/10 text-[#B91C1C] flex items-center justify-center transition"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        );
+      })()}
 
       {/* TAB 3: DOCS — Clean CTA + Collapsible Upload Form + Crisp Cards */}
       {activeTab === 'docs' && (
@@ -1177,6 +1404,27 @@ export default function CaseDetailPage() {
               ))}
             </div>
           )}
+        </div>
+      )}
+      {/* Full-Width Court Application Generator Modal */}
+      {draftModalOpen && (
+        <div
+          className="nl-draft-modal-shell fixed inset-0 z-[95] bg-black/60 backdrop-blur-[2px] flex items-start justify-center p-2 sm:p-5 overflow-y-auto"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Court Application Generator"
+          onClick={() => setDraftModalOpen(false)}
+        >
+          <div
+            className="nl-draft-modal-inner w-full max-w-6xl bg-[#F2F4F8] rounded-[24px] p-3 sm:p-5 shadow-2xl my-2 sm:my-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <CourtApplicationGenerator
+              caseData={item}
+              initialLang={lang === 'hi' ? 'hi' : 'en'}
+              onClose={() => setDraftModalOpen(false)}
+            />
+          </div>
         </div>
       )}
     </AppShell>

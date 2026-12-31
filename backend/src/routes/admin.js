@@ -8,6 +8,9 @@ const FeeTransaction = require('../models/FeeTransaction');
 const Reminder = require('../models/Reminder');
 const CaseDocument = require('../models/CaseDocument');
 const HandbookNote = require('../models/HandbookNote');
+const PasswordResetOtp = require('../models/PasswordResetOtp');
+const EmailVerificationOtp = require('../models/EmailVerificationOtp');
+const { deleteFromCloudinary } = require('../utils/cloudinary');
 const { protect, requireAdmin, isAdminUser, computeSubscriptionInfo } = require('../middleware/auth');
 
 const router = express.Router();
@@ -580,6 +583,7 @@ router.delete('/users/:id', async (req, res, next) => {
     if (!user) return res.status(404).json({ message: 'User not found' });
 
     const owner = user._id;
+    const docsToDelete = await CaseDocument.find({ owner, storageProvider: 'cloudinary', cloudinaryPublicId: { $ne: '' } }).select('cloudinaryPublicId cloudinaryResourceType').lean();
     await Promise.all([
       Case.deleteMany({ owner }),
       Client.deleteMany({ owner }),
@@ -587,8 +591,16 @@ router.delete('/users/:id', async (req, res, next) => {
       Reminder.deleteMany({ owner }),
       CaseDocument.deleteMany({ owner }),
       HandbookNote.deleteMany({ owner }),
+      PasswordResetOtp.deleteMany({ email: user.email }),
+      EmailVerificationOtp.deleteMany({ email: user.email }),
       User.deleteOne({ _id: owner })
     ]);
+    if (user.avatarPublicId) {
+      await deleteFromCloudinary(user.avatarPublicId, 'image').catch(() => {});
+    }
+    for (const d of docsToDelete) {
+      await deleteFromCloudinary(d.cloudinaryPublicId, d.cloudinaryResourceType || 'raw').catch(() => {});
+    }
 
     res.json({ message: `Deleted account ${user.email} and all linked records.` });
   } catch (err) {

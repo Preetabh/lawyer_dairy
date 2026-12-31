@@ -280,22 +280,33 @@ export default function HandbookPage() {
                 </p>
               </div>
 
-              {(item.sourceUrl || item.sourceLabel) && (
-                <div className="pt-2.5 border-t border-stone-100 text-[var(--text-small)] text-stone-500 flex items-center justify-between gap-2">
-                  <span className="truncate">{item.sourceLabel || 'Source'}</span>
-                  {item.sourceUrl && (
-                    <a
-                      href={item.sourceUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 font-semibold text-forest-800 hover:underline shrink-0"
-                    >
-                      Verify Source
-                      <ExternalLink className="w-3 h-3" />
-                    </a>
-                  )}
-                </div>
-              )}
+              {(item.sourceUrl || item.sourceLabel) && (() => {
+                let safeSourceUrl = '';
+                if (item.sourceUrl) {
+                  try {
+                    const u = new URL(item.sourceUrl);
+                    if (u.protocol === 'https:' || u.protocol === 'http:') safeSourceUrl = u.toString();
+                  } catch {
+                    safeSourceUrl = '';
+                  }
+                }
+                return (
+                  <div className="pt-2.5 border-t border-stone-100 text-[var(--text-small)] text-stone-500 flex items-center justify-between gap-2">
+                    <span className="truncate">{item.sourceLabel || 'Source'}</span>
+                    {safeSourceUrl && (
+                      <a
+                        href={safeSourceUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 font-semibold text-forest-800 hover:underline shrink-0"
+                      >
+                        Verify Source
+                        <ExternalLink className="w-3 h-3" />
+                      </a>
+                    )}
+                  </div>
+                );
+              })()}
             </article>
             );
           })}

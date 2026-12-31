@@ -22,10 +22,11 @@ const {
   uploadBufferToCloudinary,
   deleteFromCloudinary
 } = require('../utils/cloudinary');
+const { getJwtSecret } = require('../utils/jwt');
 
 const avatarUpload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 5 * 1024 * 1024 },
+  limits: { fileSize: 2 * 1024 * 1024 },
   fileFilter: (_req, file, cb) => {
     const ok = /^image\/(jpeg|jpg|png|webp)$/i.test(file.mimetype || '');
     if (!ok) {
@@ -51,11 +52,7 @@ function isValidPhone(raw) {
 }
 
 function signToken(id) {
-  return jwt.sign(
-    { id },
-    process.env.JWT_SECRET || 'nyayaledger_local_dev_secret_change_in_prod_2026',
-    { expiresIn: '7d' }
-  );
+  return jwt.sign({ id }, getJwtSecret(), { expiresIn: '7d' });
 }
 
 function publicUser(u) {
@@ -67,6 +64,7 @@ function publicUser(u) {
     email: u.email,
     barCouncilNo: u.barCouncilNo,
     phone: u.phone,
+    upiId: u.upiId || '',
     chamberAddress: u.chamberAddress,
     avatarUrl: u.avatarUrl || '',
     emailVerified: u.emailVerified !== false,
@@ -504,10 +502,11 @@ router.post('/reset-password', async (req, res, next) => {
       });
     }
 
-    const tokenMatches = crypto.timingSafeEqual(
-      Buffer.from(record.resetTokenHash, 'hex'),
-      Buffer.from(sha256(resetToken), 'hex')
-    );
+    const storedBuf = Buffer.from(record.resetTokenHash, 'hex');
+    const incomingBuf = Buffer.from(sha256(resetToken), 'hex');
+    const tokenMatches =
+      storedBuf.length === incomingBuf.length &&
+      crypto.timingSafeEqual(storedBuf, incomingBuf);
     if (!tokenMatches) {
       return res.status(400).json({ message: 'Invalid reset token. Please verify a new OTP.' });
     }
@@ -536,12 +535,19 @@ router.get('/me', protect, async (req, res) => {
 // PUT /api/auth/profile
 router.put('/profile', protect, async (req, res, next) => {
   try {
-    const { name, barCouncilNo, phone, chamberAddress, courts, caseTypes, stages } = req.body;
+    const { name, barCouncilNo, phone, upiId, chamberAddress, courts, caseTypes, stages } = req.body;
     const updates = {};
-    if (typeof name === 'string' && name.trim()) updates.name = name.trim();
-    if (typeof barCouncilNo === 'string') updates.barCouncilNo = barCouncilNo.trim();
-    if (typeof phone === 'string') updates.phone = phone.trim();
-    if (typeof chamberAddress === 'string') updates.chamberAddress = chamberAddress.trim();
+    if (typeof name === 'string' && name.trim()) updates.name = name.trim().slice(0, 100);
+    if (typeof barCouncilNo === 'string') updates.barCouncilNo = barCouncilNo.trim().slice(0, 60);
+    if (typeof phone === 'string') updates.phone = phone.trim().slice(0, 20);
+    if (typeof upiId === 'string') {
+      const cleanUpi = upiId.trim().slice(0, 100);
+      if (cleanUpi && !/^[a-zA-Z0-9._-]+@[a-zA-Z0-9.-]+$/.test(cleanUpi)) {
+        return res.status(400).json({ message: 'Please enter a valid UPI ID (e.g. name@okaxis).' });
+      }
+      updates.upiId = cleanUpi;
+    }
+    if (typeof chamberAddress === 'string') updates.chamberAddress = chamberAddress.trim().slice(0, 400);
     if (Array.isArray(courts)) updates.courts = courts.map((s) => String(s).trim()).filter(Boolean);
     if (Array.isArray(caseTypes)) updates.caseTypes = caseTypes.map((s) => String(s).trim()).filter(Boolean);
     if (Array.isArray(stages)) updates.stages = stages.map((s) => String(s).trim()).filter(Boolean);
@@ -560,7 +566,7 @@ router.post('/avatar', protect, (req, res, next) => {
       return res.status(400).json({
         message:
           uploadErr.code === 'LIMIT_FILE_SIZE'
-            ? 'Profile photo must be smaller than 5 MB.'
+            ? 'Profile photo must be smaller than 2 MB.'
             : uploadErr.message
       });
     }

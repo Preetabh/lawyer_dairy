@@ -325,6 +325,15 @@ function CasesContent() {
     }
   };
 
+  // Load clients once on mount (instead of re-fetching on every search keystroke!)
+  useEffect(() => {
+    const cachedClients = getCachedData<{ clients: ClientOption[] }>('/clients');
+    if (cachedClients) setClients(cachedClients.clients);
+    apiFetch<{ clients: ClientOption[] }>('/clients')
+      .then((clData) => setClients(clData.clients))
+      .catch(() => {});
+  }, []);
+
   const loadCases = useCallback(async () => {
     const params = new URLSearchParams();
     if (query.trim()) params.set('q', query.trim());
@@ -338,18 +347,12 @@ function CasesContent() {
 
     const casesPath = `/cases?${params.toString()}`;
     const cachedCases = getCachedData<{ cases: CaseRow[] }>(casesPath);
-    const cachedClients = getCachedData<{ clients: ClientOption[] }>('/clients');
     if (cachedCases) setCases(cachedCases.cases);
-    if (cachedClients) setClients(cachedClients.clients);
     if (!cachedCases) setLoading(true);
     setError('');
     try {
-      const [cData, clData] = await Promise.all([
-        apiFetch<{ cases: CaseRow[] }>(casesPath),
-        apiFetch<{ clients: ClientOption[] }>('/clients')
-      ]);
+      const cData = await apiFetch<{ cases: CaseRow[] }>(casesPath);
       setCases(cData.cases);
-      setClients(clData.clients);
     } catch (err: any) {
       setError(err.message || 'Could not load cases');
     } finally {
@@ -449,7 +452,12 @@ function CasesContent() {
       'Total Fee',
       'Due Fee'
     ];
-    const escape = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const escape = (v: unknown) => {
+      const str = String(v ?? '');
+      // Prevent CSV/Excel formula injection
+      const safe = /^[=+\-@\t\r]/.test(str) ? `'${str}` : str;
+      return `"${safe.replace(/"/g, '""')}"`;
+    };
     const rows = cases.map((c, i) => [
       i + 1,
       c.caseNumber,
@@ -514,13 +522,22 @@ function CasesContent() {
     </div>
   ) : (
     <div className="flex items-center justify-between gap-2 w-full min-w-0">
-      <div className="min-w-0 leading-tight">
-        <h1 className="text-[var(--text-heading)] font-semibold text-white truncate leading-tight">
-          Cases
-        </h1>
-        <p className="text-[var(--text-small)] text-[#C9A24B] tabular-nums truncate leading-tight">
-          {cases.length} active record{cases.length === 1 ? '' : 's'}
-        </p>
+      <div className="flex items-center gap-2 min-w-0">
+        <Link
+          href="/dashboard"
+          aria-label="Back to Dashboard"
+          className="w-10 h-10 !min-h-0 !min-w-0 rounded-full bg-[#24375E] hover:bg-[#2F4674] border border-white/15 text-white flex items-center justify-center shrink-0 transition"
+        >
+          <ArrowLeft className="w-5 h-5" />
+        </Link>
+        <div className="min-w-0 leading-tight">
+          <h1 className="text-[var(--text-heading)] font-semibold text-white truncate leading-tight">
+            Cases
+          </h1>
+          <p className="text-[var(--text-small)] text-[#C9A24B] tabular-nums truncate leading-tight">
+            {cases.length} active record{cases.length === 1 ? '' : 's'}
+          </p>
+        </div>
       </div>
 
       <div className="flex items-center gap-1.5 shrink-0">

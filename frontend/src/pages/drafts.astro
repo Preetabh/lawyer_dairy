@@ -1,0 +1,9 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { DraftsPage } from '@/views/AppPages';
+---
+
+<BaseLayout title="Court Drafts — CourtRegister">
+  <DraftsPage client:only="react" />
+</BaseLayout>
+

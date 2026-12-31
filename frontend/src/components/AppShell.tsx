@@ -24,6 +24,8 @@ import {
   ShieldCheck,
   MessageCircle,
   Phone,
+  FileText,
+  ArrowLeft,
   type LucideIcon
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
@@ -60,6 +62,7 @@ const MENU_TILES: QuickTile[] = [
   { href: '/disposed', labelEn: 'Disposed', labelHi: 'निस्तारित केस', icon: CheckCircle2, tone: 'green' },
   { action: 'print', labelEn: 'Print List', labelHi: 'प्रिंट लिस्ट', icon: Printer, tone: 'navy' },
   { href: '/import', labelEn: 'Import Data', labelHi: 'डेटा इम्पोर्ट', icon: FileSpreadsheet, tone: 'gold' },
+  { href: '/drafts', labelEn: 'Court Drafts', labelHi: 'कोर्ट ड्राफ़्ट', icon: FileText, tone: 'navy' },
   { href: '/handbook', labelEn: 'Handbook', labelHi: 'हैंडबुक', icon: BookOpen, tone: 'gold' }
 ];
 
@@ -82,10 +85,10 @@ export function AppShell({
 
   useEffect(() => {
     const savedSize = localStorage.getItem('cr_font_size');
-    if (savedSize === 'xs' || savedSize === 'sm' || savedSize === 'md' || savedSize === 'lg') {
+    if (savedSize === 'xxs' || savedSize === 'xs' || savedSize === 'sm' || savedSize === 'md' || savedSize === 'lg') {
       document.documentElement.dataset.fontSize = savedSize;
     } else {
-      document.documentElement.dataset.fontSize = 'sm';
+      document.documentElement.dataset.fontSize = 'xs';
     }
   }, []);
 
@@ -172,15 +175,30 @@ export function AppShell({
       {/* Ultra-Minimal Top Bar — Date (or Page Controls via topBarContent) & Three-Dot Menu */}
       <header className="no-print sticky top-0 z-50 min-h-[3.5rem] bg-[#1B2A4A] text-white border-b border-[#111B30] shadow-sm">
         <div className="max-w-7xl mx-auto px-3 sm:px-4 h-full flex items-center justify-between gap-2 py-1.5">
-          {/* Left: Page-specific controls (e.g. Cases search/filter) OR Today's Date only (zero branding) */}
+          {/* Left: Page-specific controls OR Back button (non-dashboard) + Date */}
           {topBarContent ? (
             <div className="flex-1 min-w-0 flex items-center gap-2">{topBarContent}</div>
           ) : (
-            <Link href="/dashboard" className="flex items-center min-w-0 hover:opacity-90 transition">
-              <span className="text-[var(--text-body)] font-semibold text-white tabular-nums truncate">
-                {todayLabel}
-              </span>
-            </Link>
+            <div className="flex items-center gap-2.5 min-w-0">
+              {pathname !== '/dashboard' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (window.history.length > 1) router.back();
+                    else router.push('/dashboard');
+                  }}
+                  aria-label={isHi ? 'वापस जाएँ' : 'Back'}
+                  className="w-10 h-10 !min-h-0 !min-w-0 rounded-full bg-[#24375E] hover:bg-[#2F4674] border border-white/15 text-white flex items-center justify-center shrink-0 transition"
+                >
+                  <ArrowLeft className="w-5 h-5" />
+                </button>
+              )}
+              <Link href="/dashboard" className="flex items-center min-w-0 hover:opacity-90 transition">
+                <span className="text-[var(--text-body)] font-semibold text-white tabular-nums truncate">
+                  {todayLabel}
+                </span>
+              </Link>
+            </div>
           )}
 
           {/* Right: Three-Dot Menu Only */}

@@ -49,8 +49,8 @@ router.get('/stats', async (req, res, next) => {
       upcomingWeek,
       totalClients,
       pendingReminders,
-      casesForFees,
-      feeTxns,
+      casesForFeesAgg,
+      feeTxnsAgg,
       sampleCount
     ] = await Promise.all([
       Case.countDocuments({ owner }),
@@ -65,13 +65,19 @@ router.get('/stats', async (req, res, next) => {
       Case.countDocuments({ owner, nextHearingDate: { $gt: todayEnd, $lte: weekEnd } }),
       Client.countDocuments({ owner }),
       Reminder.countDocuments({ owner, completed: false }),
-      Case.find({ owner }).select('agreedFee'),
-      FeeTransaction.find({ owner }).select('amount'),
+      Case.aggregate([
+        { $match: { owner } },
+        { $group: { _id: null, total: { $sum: { $ifNull: ['$agreedFee', 0] } } } }
+      ]),
+      FeeTransaction.aggregate([
+        { $match: { owner } },
+        { $group: { _id: null, total: { $sum: { $ifNull: ['$amount', 0] } } } }
+      ]),
       Case.countDocuments({ owner, isSample: true })
     ]);
 
-    const totalAgreed = casesForFees.reduce((sum, c) => sum + (c.agreedFee || 0), 0);
-    const totalCollected = feeTxns.reduce((sum, t) => sum + (t.amount || 0), 0);
+    const totalAgreed = casesForFeesAgg[0]?.total || 0;
+    const totalCollected = feeTxnsAgg[0]?.total || 0;
 
     res.json({
       totalCases,
@@ -138,7 +144,8 @@ router.get('/missed', async (req, res, next) => {
       nextHearingDate: { $ne: null, $lt: todayStart }
     })
       .populate('client', 'name phone email')
-      .sort({ nextHearingDate: 1 });
+      .sort({ nextHearingDate: 1 })
+      .lean();
 
     const enriched = await enrichCasesWithFees(req.user._id, cases);
     res.json({ cases: enriched, asOf: todayStart.toISOString() });
@@ -159,7 +166,8 @@ router.get('/cause-list', async (req, res, next) => {
       nextHearingDate: { $gte: from, $lte: to }
     })
       .populate('client', 'name phone email')
-      .sort({ court: 1, priority: -1, caseNumber: 1 });
+      .sort({ court: 1, priority: -1, caseNumber: 1 })
+      .lean();
 
     const enriched = await enrichCasesWithFees(req.user._id, cases);
     res.json({ date: from.toISOString(), cases: enriched });
@@ -210,8 +218,8 @@ router.get('/', async (req, res, next) => {
     const { q, court, status, excludeDisposed, stage, priority, from, to } = req.query;
     const filter = { owner: req.user._id };
 
-    if (q && q.trim()) {
-      const regex = new RegExp(q.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+    if (typeof q === 'string' && q.trim()) {
+      const regex = new RegExp(q.trim().slice(0, 100).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
       filter.$or = [
         { caseNumber: regex },
         { cnr: regex },
@@ -225,18 +233,18 @@ router.get('/', async (req, res, next) => {
         { notes: regex }
       ];
     }
-    if (court) filter.court = court;
-    if (status) {
+    if (typeof court === 'string' && court) filter.court = court;
+    if (typeof status === 'string' && status) {
       filter.status = status;
     } else if (excludeDisposed === '1' || excludeDisposed === 'true') {
       filter.status = { $ne: 'Disposed' };
     }
-    if (stage) filter.stage = stage;
-    if (priority) filter.priority = priority;
-    if (from || to) {
+    if (typeof stage === 'string' && stage) filter.stage = stage;
+    if (typeof priority === 'string' && priority) filter.priority = priority;
+    if ((typeof from === 'string' && from) || (typeof to === 'string' && to)) {
       filter.nextHearingDate = {};
-      if (from) filter.nextHearingDate.$gte = startOfDay(from);
-      if (to) filter.nextHearingDate.$lte = endOfDay(to);
+      if (typeof from === 'string' && from) filter.nextHearingDate.$gte = startOfDay(from);
+      if (typeof to === 'string' && to) filter.nextHearingDate.$lte = endOfDay(to);
     }
 
     const sortSpec =
@@ -246,17 +254,20 @@ router.get('/', async (req, res, next) => {
 
     const cases = await Case.find(filter)
       .populate('client', 'name phone email')
-      .sort(sortSpec);
+      .sort(sortSpec)
+      .lean();
 
     const caseIds = cases.map((c) => c._id);
-    const feeAgg = await FeeTransaction.aggregate([
-      { $match: { owner: req.user._id, case: { $in: caseIds } } },
-      { $group: { _id: '$case', paid: { $sum: '$amount' } } }
-    ]);
+    const feeAgg = caseIds.length
+      ? await FeeTransaction.aggregate([
+          { $match: { owner: req.user._id, case: { $in: caseIds } } },
+          { $group: { _id: '$case', paid: { $sum: '$amount' } } }
+        ])
+      : [];
     const paidMap = new Map(feeAgg.map((f) => [String(f._id), f.paid]));
 
     const enriched = cases.map((c) => ({
-      ...c.toObject(),
+      ...c,
       paidFee: paidMap.get(String(c._id)) || 0
     }));
 

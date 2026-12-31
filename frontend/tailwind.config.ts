@@ -48,8 +48,26 @@ const config: Config = {
           300: '#E5E7EB'
         },
         ink: {
-          DEFAULT: '#1F2937',
+          DEFAULT: '#14213d',
           secondary: '#4B5563'
+        },
+        deep: '#0e172e',
+        accent: '#c8470f',
+        muted: '#565d6f',
+        line: '#e9ebf1',
+        soft: '#f6f1ee',
+        'on-dark': '#d5dae8',
+        app: {
+          navy: '#1b2a4a',
+          deep: '#111b30',
+          brass: '#c9a24b',
+          bg: '#f2f4f8',
+          line: '#e5e8ef',
+          gray: '#4b5563',
+          red: '#b91c1c',
+          green: '#166534',
+          blue: '#1d4ed8',
+          orange: '#b45309'
         },
         status: {
           today: '#D97706',
@@ -57,6 +75,11 @@ const config: Config = {
           disposed: '#15803D',
           urgent: '#B91C1C'
         }
+      },
+      animation: {
+        rise: 'rise 0.8s cubic-bezier(0.22, 1, 0.36, 1) 0.16s both',
+        slide: 'slide 0.8s cubic-bezier(0.22, 1, 0.36, 1) both',
+        float: 'float 2.4s ease-in-out 2'
       },
       fontFamily: {
         // Strictly Inter (English) + Noto Sans Devanagari (Hindi) everywhere except logo

@@ -158,24 +158,46 @@ router.get('/:id/download', async (req, res, next) => {
     const doc = await CaseDocument.findOne({ _id: req.params.id, owner: req.user._id });
     if (!doc) return res.status(404).json({ message: 'Document not found' });
 
+    const safeName = path.basename(String(doc.originalName || 'document')).replace(/["\r\n]/g, '_');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+
     if (doc.storageProvider === 'cloudinary' && doc.fileUrl) {
-      const upstream = await fetch(doc.fileUrl);
+      // Prevent SSRF: only allow HTTPS downloads from Cloudinary CDN
+      let parsedUrl;
+      try {
+        parsedUrl = new URL(doc.fileUrl);
+      } catch {
+        return res.status(400).json({ message: 'Invalid stored file URL' });
+      }
+      if (
+        parsedUrl.protocol !== 'https:' ||
+        !parsedUrl.hostname.toLowerCase().endsWith('.cloudinary.com')
+      ) {
+        return res.status(400).json({ message: 'Blocked unsafe file origin' });
+      }
+
+      const upstream = await fetch(parsedUrl.toString());
       if (!upstream.ok) {
         return res.status(404).json({ message: 'Stored file missing on Cloudinary' });
       }
       const arrayBuf = await upstream.arrayBuffer();
-      const safeName = doc.originalName.replace(/["\r\n]/g, '_');
-      res.setHeader('Content-Type', doc.mimeType || upstream.headers.get('content-type') || 'application/octet-stream');
+      res.setHeader(
+        'Content-Type',
+        doc.mimeType || upstream.headers.get('content-type') || 'application/octet-stream'
+      );
       res.setHeader('Content-Disposition', `attachment; filename="${safeName}"`);
       return res.send(Buffer.from(arrayBuf));
     }
 
-    const filePath = path.join(UPLOADS_ROOT, String(req.user._id), doc.storedName);
-    if (!fs.existsSync(filePath)) {
+    // Prevent path traversal on local disk downloads
+    const userDir = path.resolve(UPLOADS_ROOT, String(req.user._id));
+    const safeStored = path.basename(String(doc.storedName || ''));
+    const filePath = path.resolve(userDir, safeStored);
+    if (!safeStored || !filePath.startsWith(userDir + path.sep) || !fs.existsSync(filePath)) {
       return res.status(404).json({ message: 'Stored file missing on server' });
     }
 
-    res.download(filePath, doc.originalName);
+    res.download(filePath, safeName);
   } catch (err) {
     next(err);
   }
@@ -193,8 +215,10 @@ router.delete('/:id', async (req, res, next) => {
     if (doc.storageProvider === 'cloudinary' && doc.cloudinaryPublicId) {
       await deleteFromCloudinary(doc.cloudinaryPublicId, doc.cloudinaryResourceType || 'raw');
     } else if (doc.storedName) {
-      const filePath = path.join(UPLOADS_ROOT, String(req.user._id), doc.storedName);
-      if (fs.existsSync(filePath)) {
+      const userDir = path.resolve(UPLOADS_ROOT, String(req.user._id));
+      const safeStored = path.basename(String(doc.storedName));
+      const filePath = path.resolve(userDir, safeStored);
+      if (safeStored && filePath.startsWith(userDir + path.sep) && fs.existsSync(filePath)) {
         fs.unlink(filePath, () => {});
       }
     }

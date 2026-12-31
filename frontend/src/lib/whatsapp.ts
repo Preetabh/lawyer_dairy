@@ -64,3 +64,63 @@ export function buildWhatsAppUrl(p: WhatsAppPayload): string | null {
   const text = encodeURIComponent(buildWhatsAppMessage(p));
   return `https://wa.me/${num}?text=${text}`;
 }
+
+export interface FeeReceiptWhatsAppPayload {
+  phone?: string | null;
+  clientName?: string | null;
+  caseNumber: string;
+  amount: number;
+  paymentMode: string;
+  totalPaid: number;
+  pendingBalance: number;
+  advocateName?: string;
+}
+
+export function buildFeeReceiptMessage(p: FeeReceiptWhatsAppPayload): string {
+  const name = (p.clientName || 'Sir/Ma’am').trim();
+  const adv = (p.advocateName || 'Advocate').replace(/^Adv\.?\s*/i, '').trim();
+  return `Namaste ${name}, aapke case (${p.caseNumber}) ke liye ₹${Math.round(p.amount)} (${p.paymentMode}) prapt hue. Kul Jama: ₹${Math.round(p.totalPaid)} | Baaki Balance: ₹${Math.round(Math.max(0, p.pendingBalance))}. Dhanyawad - Adv. ${adv}`;
+}
+
+export function buildFeeReceiptWhatsAppUrl(p: FeeReceiptWhatsAppPayload): string | null {
+  const num = normalizeIndianPhone(p.phone);
+  if (!num) return null;
+  return `https://wa.me/${num}?text=${encodeURIComponent(buildFeeReceiptMessage(p))}`;
+}
+
+export interface FeeReminderWhatsAppPayload {
+  phone?: string | null;
+  clientName?: string | null;
+  caseNumber: string;
+  totalFee: number;
+  totalPaid: number;
+  pendingBalance: number;
+  advocateName?: string;
+  upiId?: string;
+}
+
+export function buildFeeReminderMessage(p: FeeReminderWhatsAppPayload): string {
+  const name = (p.clientName || 'Sir/Ma’am').trim();
+  const adv = (p.advocateName || 'Advocate').replace(/^Adv\.?\s*/i, '').trim();
+  const bal = Math.round(Math.max(0, p.pendingBalance));
+  const lines = [
+    `Namaste ${name}, aapke case (${p.caseNumber}) ka fees reminder:`,
+    `Total Fee: ₹${Math.round(p.totalFee)} | Kul Jama: ₹${Math.round(p.totalPaid)} | Baaki Balance: ₹${bal}.`
+  ];
+  const cleanUpi = (p.upiId || '').trim();
+  if (cleanUpi) {
+    const upiPayLink = `upi://pay?pa=${encodeURIComponent(cleanUpi)}&pn=${encodeURIComponent(
+      `Adv ${adv}`
+    )}&am=${bal}&cu=INR&tn=${encodeURIComponent(`Case ${p.caseNumber} Fee`)}`;
+    lines.push(`UPI se payment karein: ${cleanUpi}`);
+    lines.push(`Direct UPI Link: ${upiPayLink}`);
+  }
+  lines.push(`Dhanyawad - Adv. ${adv}`);
+  return lines.join('\n');
+}
+
+export function buildFeeReminderWhatsAppUrl(p: FeeReminderWhatsAppPayload): string | null {
+  const num = normalizeIndianPhone(p.phone);
+  if (!num) return null;
+  return `https://wa.me/${num}?text=${encodeURIComponent(buildFeeReminderMessage(p))}`;
+}

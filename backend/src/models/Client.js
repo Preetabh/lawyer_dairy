@@ -14,4 +14,6 @@ const clientSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+clientSchema.index({ owner: 1, name: 1 });
+
 module.exports = mongoose.model('Client', clientSchema);

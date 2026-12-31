@@ -2,6 +2,7 @@ const express = require('express');
 const mongoose = require('mongoose');
 const FeeTransaction = require('../models/FeeTransaction');
 const Case = require('../models/Case');
+const Client = require('../models/Client');
 const { protect } = require('../middleware/auth');
 
 const router = express.Router();
@@ -70,29 +71,83 @@ router.get('/', async (req, res, next) => {
 // POST /api/fees
 router.post('/', async (req, res, next) => {
   try {
-    const { caseId, clientId, amount, date, mode, receiptNo, remarks } = req.body;
+    const {
+      caseId,
+      clientId,
+      amount,
+      date,
+      mode,
+      payment_mode,
+      paymentType,
+      payment_type,
+      totalDecidedFee,
+      total_decided_fee,
+      receiptNo,
+      remarks,
+      notes
+    } = req.body;
     const numericAmount = Number(amount);
     if (!numericAmount || Number.isNaN(numericAmount) || numericAmount <= 0) {
       return res.status(400).json({ message: 'Payment amount must be a positive number' });
     }
 
-    let resolvedClient = clientId && mongoose.isValidObjectId(clientId) ? clientId : null;
-    let resolvedCase = caseId && mongoose.isValidObjectId(caseId) ? caseId : null;
+    let resolvedClient = null;
+    let resolvedCase = null;
+    let caseAgreedFee = Number(totalDecidedFee ?? total_decided_fee ?? 0) || 0;
 
-    if (resolvedCase && !resolvedClient) {
-      const c = await Case.findOne({ _id: resolvedCase, owner: req.user._id });
-      if (c && c.client) resolvedClient = c.client;
+    if (caseAgreedFee < 0 || Number.isNaN(caseAgreedFee)) {
+      return res.status(400).json({ message: 'Total fee must be a valid non-negative number' });
     }
+
+    // Strict ownership checks (prevents cross-tenant IDOR data leaks via populate)
+    if (caseId) {
+      if (!mongoose.isValidObjectId(caseId)) {
+        return res.status(400).json({ message: 'Invalid case ID' });
+      }
+      const c = await Case.findOne({ _id: caseId, owner: req.user._id });
+      if (!c) {
+        return res.status(404).json({ message: 'Case not found' });
+      }
+      resolvedCase = c._id;
+      if (c.client) resolvedClient = c.client;
+      if (caseAgreedFee > 0 && c.agreedFee !== caseAgreedFee) {
+        c.agreedFee = caseAgreedFee;
+        await c.save();
+      } else {
+        caseAgreedFee = c.agreedFee || 0;
+      }
+    }
+
+    if (clientId) {
+      if (!mongoose.isValidObjectId(clientId)) {
+        return res.status(400).json({ message: 'Invalid client ID' });
+      }
+      const cl = await Client.findOne({ _id: clientId, owner: req.user._id });
+      if (!cl) {
+        return res.status(404).json({ message: 'Client not found' });
+      }
+      resolvedClient = cl._id;
+    }
+
+    const validPaymentTypes = ['Advance', 'Appearance Fee', 'Clerk/Typing Expense', 'Final'];
+    const rawType = paymentType || payment_type || 'Advance';
+    const resolvedPaymentType = validPaymentTypes.includes(rawType) ? rawType : 'Advance';
+
+    const validModes = ['Cash', 'UPI', 'Bank', 'Bank Transfer', 'Cheque', 'Online'];
+    const rawMode = mode || payment_mode || 'UPI';
+    const resolvedMode = validModes.includes(rawMode) ? rawMode : 'UPI';
 
     const txn = await FeeTransaction.create({
       owner: req.user._id,
       case: resolvedCase,
       client: resolvedClient,
+      totalDecidedFee: caseAgreedFee,
       amount: numericAmount,
       date: date ? new Date(date) : new Date(),
-      mode: mode || 'UPI',
+      paymentType: resolvedPaymentType,
+      mode: resolvedMode,
       receiptNo: (receiptNo || `RCP-${Date.now().toString().slice(-6)}`).trim(),
-      remarks: remarks || ''
+      remarks: (remarks ?? notes ?? '').trim()
     });
 
     const populated = await FeeTransaction.findById(txn._id)

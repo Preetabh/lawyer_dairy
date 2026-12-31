@@ -22,7 +22,7 @@ export const API_URL = resolveApiUrl();
 
 // Dual-layer persistent cache (In-Memory + localStorage) — prevents repeated fetches & loading flashes
 const CACHE_PREFIX = 'cr_cache_v1::';
-const FRESH_TTL_MS = 1000; // 1 second: dedupe instant double-mounts; always revalidate in background
+const FRESH_TTL_MS = 15_000; // 15 seconds: snappy tab switching; cleared immediately on every mutation
 const MAX_STALE_MS = 60 * 60 * 1000; // 60 minutes: serve instantly while silently refreshing latest data
 
 interface CacheEntry {
@@ -162,10 +162,11 @@ function mutationSuccessMessage(method: string, path: string, payload: any): str
   if (clean === '/reminders' && method === 'POST') return 'Task / reminder added';
   if (/^\/reminders\/[^/]+\/toggle$/.test(clean)) return 'Task status updated';
   if (/^\/reminders\/[^/]+$/.test(clean) && method === 'DELETE') return 'Reminder deleted';
-  if (clean === '/documents' && method === 'POST') return 'Document uploaded';
+  if (clean === '/documents/upload' && method === 'POST') return 'Document uploaded';
   if (/^\/documents\/[^/]+$/.test(clean) && method === 'DELETE') return 'Document deleted';
-  if (clean === '/handbook/notes' && method === 'POST') return 'Note saved';
-  if (/^\/handbook\/notes\/[^/]+$/.test(clean) && method === 'DELETE') return 'Note deleted';
+  if (clean === '/handbook' && method === 'POST') return 'Note saved';
+  if (/^\/handbook\/[^/]+$/.test(clean) && method === 'PUT') return 'Note updated';
+  if (/^\/handbook\/[^/]+$/.test(clean) && method === 'DELETE') return 'Note deleted';
   if (clean.startsWith('/import')) return 'Import completed';
 
   // Do NOT emit noisy fallback "Saved successfully" toasts for unmapped endpoints

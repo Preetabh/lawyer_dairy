@@ -7,6 +7,7 @@ export interface UserProfile {
   email: string;
   barCouncilNo: string;
   phone: string;
+  upiId?: string;
   chamberAddress: string;
   avatarUrl?: string;
   emailVerified?: boolean;

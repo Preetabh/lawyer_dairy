@@ -23,4 +23,6 @@ const caseDocumentSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+caseDocumentSchema.index({ owner: 1, case: 1, createdAt: -1 });
+
 module.exports = mongoose.model('CaseDocument', caseDocumentSchema);

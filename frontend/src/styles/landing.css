@@ -1,0 +1,121 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --font-poppins: 'Poppins', 'Noto Sans Devanagari', system-ui, sans-serif;
+  --ease-soft: cubic-bezier(0.22, 1, 0.36, 1);
+  --color-app-bg: #f2f4f8;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    font-family: var(--font-poppins), system-ui, sans-serif;
+  }
+  body.lp-body {
+    background: #ffffff;
+    color: #14213d;
+    font-family: var(--font-poppins), system-ui, sans-serif;
+    overflow-x: hidden;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+  body.lp-body :focus-visible {
+    outline: 3px solid #2563eb;
+    outline-offset: 3px;
+  }
+  body.lp-body h1,
+  body.lp-body h2,
+  body.lp-body h3 {
+    text-wrap: balance;
+  }
+  /* Tight tracking damages Devanagari joins. */
+  :lang(hi) body.lp-body :is(h1, h2, h3) {
+    letter-spacing: 0 !important;
+  }
+}
+
+.app-dots {
+  background-color: var(--color-app-bg);
+  background-image: radial-gradient(#d3d9e4 1.3px, transparent 1.4px);
+  background-size: 22px 22px;
+}
+
+/* Explicit landing color utilities so HMR never drops new Tailwind tokens */
+.lp-body .bg-ink { background-color: #14213d; }
+.lp-body .text-ink { color: #14213d; }
+.lp-body .border-ink { border-color: #14213d; }
+.lp-body .bg-deep { background-color: #0e172e; }
+.lp-body .text-deep { color: #0e172e; }
+.lp-body .bg-accent { background-color: #c8470f; }
+.lp-body .text-accent { color: #c8470f; }
+.lp-body .border-accent { border-color: #c8470f; }
+.lp-body .hover\:text-accent:hover { color: #c8470f; }
+.lp-body .hover\:border-accent:hover { border-color: #c8470f; }
+.lp-body .text-muted { color: #565d6f; }
+.lp-body .border-line { border-color: #e9ebf1; }
+.lp-body .bg-soft { background-color: #f6f1ee; }
+.lp-body .text-on-dark { color: #d5dae8; }
+.lp-body .bg-app-navy { background-color: #1b2a4a; }
+.lp-body .text-app-navy { color: #1b2a4a; }
+.lp-body .border-app-navy { border-color: #1b2a4a; }
+.lp-body .bg-app-deep { background-color: #111b30; }
+.lp-body .bg-app-brass { background-color: #c9a24b; }
+.lp-body .text-app-brass { color: #c9a24b; }
+.lp-body .border-app-brass { border-color: #c9a24b; }
+.lp-body .bg-app-bg { background-color: #f2f4f8; }
+.lp-body .border-app-line { border-color: #e5e8ef; }
+.lp-body .text-app-gray { color: #4b5563; }
+.lp-body .text-app-red { color: #b91c1c; }
+.lp-body .bg-app-red { background-color: #b91c1c; }
+.lp-body .text-app-green { color: #166534; }
+.lp-body .bg-app-green { background-color: #166534; }
+.lp-body .text-app-blue { color: #1d4ed8; }
+.lp-body .bg-app-blue { background-color: #1d4ed8; }
+.lp-body .text-app-orange { color: #b45309; }
+.lp-body .bg-app-orange { background-color: #b45309; }
+.lp-body .aria-\[current\=page\]\:text-accent[aria-current='page'] { color: #c8470f; }
+.lp-body .animate-rise { animation: rise 0.8s cubic-bezier(0.22, 1, 0.36, 1) 0.16s both; }
+.lp-body .animate-slide { animation: slide 0.8s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.lp-body .animate-float { animation: float 2.4s ease-in-out 2; }
+
+@keyframes lpPulseDot {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.4; transform: scale(1.25); }
+}
+.lp-live-dot {
+  animation: lpPulseDot 1.3s ease-in-out infinite;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+}
+
+@keyframes slide {
+  from {
+    transform: translateY(24px);
+  }
+}
+
+@keyframes float {
+  50% {
+    transform: translateY(-8px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  body.lp-body *,
+  body.lp-body *::before,
+  body.lp-body *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+

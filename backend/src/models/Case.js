@@ -58,6 +58,9 @@ const caseSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+caseSchema.index({ owner: 1, status: 1, nextHearingDate: 1 });
+caseSchema.index({ owner: 1, nextHearingDate: 1 });
+caseSchema.index({ owner: 1, cnr: 1 });
 caseSchema.index({
   owner: 1,
   caseNumber: 'text',

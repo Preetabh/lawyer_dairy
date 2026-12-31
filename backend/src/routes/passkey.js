@@ -7,29 +7,59 @@ const {
   verifyAuthenticationResponse
 } = require('@simplewebauthn/server');
 const User = require('../models/User');
-const { protect } = require('../middleware/auth');
+const {
+  protect,
+  isAdminEmail,
+  isAdminUser,
+  computeSubscriptionInfo
+} = require('../middleware/auth');
+const { getJwtSecret } = require('../utils/jwt');
 
 const router = express.Router();
 
 const RP_NAME = 'CourtRegister';
-
-function getSecret() {
-  return process.env.JWT_SECRET || 'nyayaledger_local_dev_secret_change_in_prod_2026';
-}
+const ALLOWED_RP_ORIGINS = [
+  'https://courtregister.digenttech.in',
+  'https://lawyer-dairy-n4qh.vercel.app',
+  'https://lawyer-dairy.vercel.app',
+  ...(process.env.CLIENT_URL
+    ? process.env.CLIENT_URL.split(',').map((s) => s.trim().replace(/\/$/, ''))
+    : [])
+];
+const LOCAL_DEV_ORIGIN = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i;
 
 function signToken(id) {
-  return jwt.sign({ id }, getSecret(), { expiresIn: '7d' });
+  return jwt.sign({ id }, getJwtSecret(), { expiresIn: '7d' });
 }
 
 function publicUser(u) {
+  const role = isAdminUser(u) ? 'admin' : u.role || 'user';
+  const subInfo = computeSubscriptionInfo(u);
   return {
     id: u._id,
     name: u.name,
     email: u.email,
     barCouncilNo: u.barCouncilNo,
     phone: u.phone,
+    upiId: u.upiId || '',
     chamberAddress: u.chamberAddress,
     avatarUrl: u.avatarUrl || '',
+    emailVerified: u.emailVerified !== false,
+    role,
+    accountStatus: u.accountStatus || 'active',
+    lastLoginAt: u.lastLoginAt || null,
+    createdAt: u.createdAt || null,
+    subscription: {
+      plan: subInfo.plan,
+      planLabel: subInfo.planLabel,
+      amountPaid: subInfo.amountPaid,
+      startDate: subInfo.startDate,
+      endDate: subInfo.endDate,
+      notes: subInfo.notes,
+      totalDays: subInfo.totalDays
+    },
+    subscriptionState: subInfo.state,
+    daysRemaining: subInfo.daysRemaining,
     courts: u.courts,
     caseTypes: u.caseTypes,
     stages: u.stages
@@ -37,25 +67,28 @@ function publicUser(u) {
 }
 
 function getRpConfig(req) {
-  const originHeader = req.headers.origin;
-  let origin = originHeader || 'https://courtregister.digenttech.in';
+  const originHeader = String(req.headers.origin || '').replace(/\/$/, '');
+  const isAllowed =
+    originHeader &&
+    (ALLOWED_RP_ORIGINS.includes(originHeader) ||
+      (process.env.NODE_ENV !== 'production' && LOCAL_DEV_ORIGIN.test(originHeader)));
+
+  const safeOrigin = isAllowed ? originHeader : 'https://courtregister.digenttech.in';
   let rpID = 'courtregister.digenttech.in';
   try {
-    const parsed = new URL(origin);
-    origin = parsed.origin;
-    rpID = parsed.hostname;
+    rpID = new URL(safeOrigin).hostname;
   } catch {
     // keep default
   }
-  return { origin, rpID };
+  return { origin: safeOrigin, rpID };
 }
 
 function signChallenge(payload) {
-  return jwt.sign(payload, getSecret(), { expiresIn: '5m' });
+  return jwt.sign(payload, getJwtSecret(), { expiresIn: '5m' });
 }
 
 function verifyChallenge(token) {
-  return jwt.verify(token, getSecret());
+  return jwt.verify(token, getJwtSecret());
 }
 
 // GET /api/auth/passkey/list — list user's registered passkeys
@@ -265,7 +298,17 @@ router.post('/login-verify', async (req, res, next) => {
       return res.status(401).json({ message: 'Passkey verification failed' });
     }
 
+    if (isAdminEmail(user.email) && user.role !== 'admin') {
+      user.role = 'admin';
+    }
+    if (!isAdminUser(user) && user.accountStatus === 'suspended') {
+      return res.status(403).json({
+        message: 'Your account has been suspended. Please contact CourtRegister support.'
+      });
+    }
+
     passkey.counter = verification.authenticationInfo.newCounter;
+    user.lastLoginAt = new Date();
     await user.save();
 
     res.json({

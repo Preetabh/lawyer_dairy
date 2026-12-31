@@ -19,4 +19,6 @@ const reminderSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+reminderSchema.index({ owner: 1, completed: 1, dueDate: 1 });
+
 module.exports = mongoose.model('Reminder', reminderSchema);

@@ -2,7 +2,6 @@ import React, { useEffect } from 'react';
 import { AppMount } from '@/components/AppMount';
 import { usePathname } from '@/lib/navigation';
 import LoginView from './LoginView';
-import LandingView from './LandingView';
 import RegisterView from './RegisterView';
 import ForgotPasswordView from './ForgotPasswordView';
 import DashboardView from './DashboardView';
@@ -20,6 +19,7 @@ import ImportView from './ImportView';
 import ProfileView from './ProfileView';
 import SettingsView from './SettingsView';
 import AdminView from './AdminView';
+import DraftsView from './DraftsView';
 
 const ROUTE_TITLES: Record<string, string> = {
   '/': 'CourtRegister — Advocate Diary & Handbook',
@@ -39,7 +39,8 @@ const ROUTE_TITLES: Record<string, string> = {
   '/import': 'Import Old Data — CourtRegister',
   '/profile': 'My Profile — CourtRegister',
   '/settings': 'Chamber & Backup — CourtRegister',
-  '/admin': 'Admin Portal — CourtRegister'
+  '/admin': 'Admin Portal — CourtRegister',
+  '/drafts': 'Court Application Drafts — CourtRegister'
 };
 
 function normalizePath(pathname: string): string {
@@ -63,8 +64,6 @@ function ActiveRouteView() {
   }, [pathname]);
 
   switch (pathname) {
-    case '/':
-      return <LandingView />;
     case '/login':
       return <LoginView />;
     case '/register':
@@ -99,6 +98,8 @@ function ActiveRouteView() {
       return <SettingsView />;
     case '/admin':
       return <AdminView />;
+    case '/drafts':
+      return <DraftsView />;
     default:
       if (/^\/cases\/[^/?#]+$/.test(pathname)) {
         return <CaseDetailView key={pathname} />;
@@ -135,3 +136,4 @@ export const ImportPage = SpaApp;
 export const ProfilePage = SpaApp;
 export const SettingsPage = SpaApp;
 export const AdminPage = SpaApp;
+export const DraftsPage = SpaApp;

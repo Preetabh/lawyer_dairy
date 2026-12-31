@@ -1,6 +1,7 @@
 const express = require('express');
 const mongoose = require('mongoose');
 const Reminder = require('../models/Reminder');
+const Case = require('../models/Case');
 const { protect } = require('../middleware/auth');
 
 const router = express.Router();
@@ -34,14 +35,27 @@ router.post('/', async (req, res, next) => {
       return res.status(400).json({ message: 'Due date is required' });
     }
 
+    // Strict ownership check (prevents cross-tenant IDOR data leaks via populate)
+    let resolvedCase = null;
+    if (caseId) {
+      if (!mongoose.isValidObjectId(caseId)) {
+        return res.status(400).json({ message: 'Invalid case ID' });
+      }
+      const ownedCase = await Case.findOne({ _id: caseId, owner: req.user._id }).select('_id');
+      if (!ownedCase) {
+        return res.status(404).json({ message: 'Case not found' });
+      }
+      resolvedCase = ownedCase._id;
+    }
+
     const reminder = await Reminder.create({
       owner: req.user._id,
-      title: title.trim(),
-      case: caseId && mongoose.isValidObjectId(caseId) ? caseId : null,
+      title: title.trim().slice(0, 200),
+      case: resolvedCase,
       dueDate: new Date(dueDate),
-      dueTime: (dueTime || '10:00').trim(),
+      dueTime: (dueTime || '10:00').trim().slice(0, 10),
       type: type || 'Hearing',
-      notes: notes || ''
+      notes: typeof notes === 'string' ? notes.slice(0, 2000) : ''
     });
 
     const populated = await reminder.populate('case', 'caseNumber title court');

@@ -7,9 +7,18 @@ const { protect } = require('../middleware/auth');
 const router = express.Router();
 router.use(protect);
 
+const ALLOWED_SPREADSHEET_EXT = /\.(csv|xls|xlsx)$/i;
+const MAX_IMPORT_ROWS = 500;
+
 const upload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 5 * 1024 * 1024 }
+  limits: { fileSize: 5 * 1024 * 1024 },
+  fileFilter: (_req, file, cb) => {
+    if (!ALLOWED_SPREADSHEET_EXT.test(file.originalname || '')) {
+      return cb(new Error('Only .csv, .xls, or .xlsx files are allowed.'));
+    }
+    cb(null, true);
+  }
 });
 
 function normalizeDate(raw) {
@@ -110,6 +119,11 @@ router.post('/preview', upload.single('file'), async (req, res, next) => {
     const rawRows = XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { defval: '' });
     if (rawRows.length === 0) {
       return res.status(400).json({ message: 'The uploaded spreadsheet contains no data rows.' });
+    }
+    if (rawRows.length > MAX_IMPORT_ROWS) {
+      return res.status(400).json({
+        message: `Maximum ${MAX_IMPORT_ROWS} rows allowed per import. Please split the file.`
+      });
     }
 
     // Fetch existing case numbers & CNRs for duplicate check
@@ -243,39 +257,58 @@ router.post('/commit', async (req, res, next) => {
     if (!Array.isArray(rows) || rows.length === 0) {
       return res.status(400).json({ message: 'No rows provided to import.' });
     }
+    if (rows.length > MAX_IMPORT_ROWS) {
+      return res.status(400).json({ message: `Maximum ${MAX_IMPORT_ROWS} rows allowed per import.` });
+    }
 
-    const toInsert = rows.map((r) => {
-      const history = [];
-      if (r.lastProceedings) {
-        history.push({
-          date: r.lastHearingDate ? new Date(r.lastHearingDate) : new Date(),
-          stage: r.stage || '',
-          proceedings: r.lastProceedings,
-          judgeRemarks: r.judgeRemarks || '',
-          pendingWork: r.pendingWork || '',
-          nextDate: r.nextHearingDate ? new Date(r.nextHearingDate) : null
-        });
-      }
-      return {
-        owner: req.user._id,
-        caseNumber: String(r.caseNumber).trim(),
-        cnr: String(r.cnr || '').trim().toUpperCase(),
-        title: String(r.title).trim(),
-        partyNames: String(r.partyNames || '').trim(),
-        oppositeParty: String(r.oppositeParty || '').trim(),
-        clientPhone: String(r.clientPhone || '').trim(),
-        court: String(r.court).trim(),
-        bench: String(r.bench || '').trim(),
-        judge: String(r.judge || '').trim(),
-        caseType: String(r.caseType || 'Civil Suit').trim(),
-        stage: String(r.stage || 'Admission').trim(),
-        status: r.status || 'Active',
-        priority: r.priority || 'Normal',
-        nextHearingDate: r.nextHearingDate ? new Date(r.nextHearingDate) : null,
-        agreedFee: Number(r.agreedFee) || 0,
-        hearingHistory: history
-      };
-    });
+    const ALLOWED_STATUS = new Set(['Active', 'Adjourned', 'Disposed', 'Stay']);
+    const ALLOWED_PRIORITY = new Set(['Normal', 'High', 'Urgent']);
+
+    const toInsert = rows
+      .filter((r) => r && String(r.caseNumber || '').trim() && String(r.title || '').trim() && String(r.court || '').trim())
+      .map((r) => {
+        const cleanCnr = String(r.cnr || '').trim().toUpperCase();
+        const validCnr = !cleanCnr || /^[A-Z0-9]{16}$/.test(cleanCnr) ? cleanCnr : '';
+        const feeNum = Number(r.agreedFee);
+        const safeFee = Number.isFinite(feeNum) && feeNum >= 0 ? feeNum : 0;
+        const safeStatus = ALLOWED_STATUS.has(r.status) ? r.status : 'Active';
+        const safePriority = ALLOWED_PRIORITY.has(r.priority) ? r.priority : 'Normal';
+
+        const history = [];
+        if (r.lastProceedings) {
+          history.push({
+            date: r.lastHearingDate ? new Date(r.lastHearingDate) : new Date(),
+            stage: String(r.stage || '').trim(),
+            proceedings: String(r.lastProceedings).trim(),
+            judgeRemarks: String(r.judgeRemarks || '').trim(),
+            pendingWork: String(r.pendingWork || '').trim(),
+            nextDate: r.nextHearingDate ? new Date(r.nextHearingDate) : null
+          });
+        }
+        return {
+          owner: req.user._id,
+          caseNumber: String(r.caseNumber).trim().slice(0, 80),
+          cnr: validCnr,
+          title: String(r.title).trim().slice(0, 200),
+          partyNames: String(r.partyNames || '').trim().slice(0, 200),
+          oppositeParty: String(r.oppositeParty || '').trim().slice(0, 200),
+          clientPhone: String(r.clientPhone || '').trim().slice(0, 25),
+          court: String(r.court).trim().slice(0, 150),
+          bench: String(r.bench || '').trim().slice(0, 100),
+          judge: String(r.judge || '').trim().slice(0, 150),
+          caseType: String(r.caseType || 'Civil Suit').trim().slice(0, 80),
+          stage: String(r.stage || 'Admission').trim().slice(0, 80),
+          status: safeStatus,
+          priority: safePriority,
+          nextHearingDate: r.nextHearingDate ? new Date(r.nextHearingDate) : null,
+          agreedFee: safeFee,
+          hearingHistory: history
+        };
+      });
+
+    if (toInsert.length === 0) {
+      return res.status(400).json({ message: 'No valid rows available to import.' });
+    }
 
     const created = await Case.insertMany(toInsert);
     res.status(201).json({ imported: created.length });

@@ -11,7 +11,7 @@ router.use(protect);
 // GET /api/clients
 router.get('/', async (req, res, next) => {
   try {
-    const q = (req.query.q || '').trim();
+    const q = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 100) : '';
     const filter = { owner: req.user._id };
     if (q) {
       const regex = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');

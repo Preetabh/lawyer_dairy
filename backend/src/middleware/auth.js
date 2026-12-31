@@ -1,5 +1,6 @@
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
+const { getJwtSecret } = require('../utils/jwt');
 
 function getAdminEmails() {
   return String(process.env.ADMIN_EMAILS || '')
@@ -92,10 +93,7 @@ async function protect(req, res, next) {
     if (!token) {
       return res.status(401).json({ message: 'Not authorized, token missing' });
     }
-    const decoded = jwt.verify(
-      token,
-      process.env.JWT_SECRET || 'lawyer_diary_handbook_super_secret_key_2026'
-    );
+    const decoded = jwt.verify(token, getJwtSecret());
     const user = await User.findById(decoded.id).select('-passwordHash');
     if (!user) {
       return res.status(401).json({ message: 'User no longer exists' });

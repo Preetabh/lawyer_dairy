@@ -1,0 +1,9 @@
+---
+import LandingLayout from '../../layouts/LandingLayout.astro';
+import { LandingPage } from '@/landing/components/LandingPage';
+import { hi } from '@/landing/content/hi';
+---
+
+<LandingLayout title={hi.meta.title} description={hi.meta.description} locale="hi">
+  <LandingPage locale="hi" client:load />
+</LandingLayout>

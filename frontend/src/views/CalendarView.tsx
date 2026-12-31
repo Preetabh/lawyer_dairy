@@ -12,7 +12,8 @@ import {
   Trash2,
   Bell,
   AlertCircle,
-  ArrowUpRight
+  ArrowUpRight,
+  ArrowLeft
 } from 'lucide-react';
 
 interface CalCase {
@@ -171,13 +172,22 @@ export default function CalendarPage() {
 
   const calendarTopBar = (
     <div className="flex items-center justify-between gap-2 w-full min-w-0">
-      <div className="min-w-0 leading-tight">
-        <h1 className="text-[var(--text-heading)] font-semibold text-white truncate leading-tight">
-          Calendar
-        </h1>
-        <p className="text-[var(--text-small)] text-[#C9A24B] tabular-nums truncate leading-tight">
-          {monthLabel}
-        </p>
+      <div className="flex items-center gap-2 min-w-0">
+        <Link
+          href="/dashboard"
+          aria-label="Back to Dashboard"
+          className="w-10 h-10 !min-h-0 !min-w-0 rounded-full bg-[#24375E] hover:bg-[#2F4674] border border-white/15 text-white flex items-center justify-center shrink-0 transition"
+        >
+          <ArrowLeft className="w-5 h-5" />
+        </Link>
+        <div className="min-w-0 leading-tight">
+          <h1 className="text-[var(--text-heading)] font-semibold text-white truncate leading-tight">
+            Calendar
+          </h1>
+          <p className="text-[var(--text-small)] text-[#C9A24B] tabular-nums truncate leading-tight">
+            {monthLabel}
+          </p>
+        </div>
       </div>
       <div className="inline-flex items-center gap-0.5 rounded-full bg-[#24375E] border border-white/15 p-0.5 shrink-0">
         {(['month', 'week'] as const).map((mode) => (

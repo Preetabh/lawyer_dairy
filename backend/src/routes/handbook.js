@@ -6,14 +6,28 @@ const { protect } = require('../middleware/auth');
 const router = express.Router();
 router.use(protect);
 
+function sanitizeHttpUrl(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return '';
+  try {
+    const parsed = new URL(s);
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+      return parsed.toString();
+    }
+  } catch {
+    // reject invalid/non-http URLs (prevents javascript: stored XSS)
+  }
+  return '';
+}
+
 // GET /api/handbook?q=...&category=...
 router.get('/', async (req, res, next) => {
   try {
     const { q, category } = req.query;
     const filter = { owner: req.user._id };
-    if (category && category !== 'All') filter.category = category;
-    if (q && q.trim()) {
-      const regex = new RegExp(q.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+    if (typeof category === 'string' && category && category !== 'All') filter.category = category;
+    if (typeof q === 'string' && q.trim()) {
+      const regex = new RegExp(q.trim().slice(0, 100).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
       filter.$or = [
         { title: regex },
         { ipcSection: regex },
@@ -62,7 +76,7 @@ router.post('/', async (req, res, next) => {
       sectionRef: (sectionRef || '').trim(),
       content: content.trim(),
       sourceLabel: (sourceLabel || '').trim(),
-      sourceUrl: (sourceUrl || '').trim(),
+      sourceUrl: sanitizeHttpUrl(sourceUrl),
       tags: Array.isArray(tags)
         ? tags.map((t) => String(t).trim()).filter(Boolean)
         : typeof tags === 'string'
@@ -94,13 +108,15 @@ router.put('/:id', async (req, res, next) => {
       'limitationPeriod',
       'sectionRef',
       'content',
-      'sourceLabel',
-      'sourceUrl'
+      'sourceLabel'
     ].forEach((f) => {
       if (req.body[f] !== undefined) {
         note[f] = typeof req.body[f] === 'string' ? req.body[f].trim() : req.body[f];
       }
     });
+    if (req.body.sourceUrl !== undefined) {
+      note.sourceUrl = sanitizeHttpUrl(req.body.sourceUrl);
+    }
     if (req.body.tags !== undefined) {
       note.tags = Array.isArray(req.body.tags)
         ? req.body.tags.map((t) => String(t).trim()).filter(Boolean)

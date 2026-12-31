@@ -1,11 +1,9 @@
 ---
-import BaseLayout from '../layouts/BaseLayout.astro';
-import { LandingPage } from '@/views/AppPages';
+import LandingLayout from '../layouts/LandingLayout.astro';
+import { LandingPage } from '@/landing/components/LandingPage';
+import { en } from '@/landing/content/en';
 ---
 
-<BaseLayout
-  title="CourtRegister by DigentTech — Smart Digital Advocate Diary"
-  description="Free launch trial for the first 200 Indian advocates — then paid plans starting at ₹79/month (₹149 for 2 months). Daily cause list, case register, hearing history, fee ledger, documents & IPC to BNS handbook."
->
-  <LandingPage client:only="react" />
-</BaseLayout>
+<LandingLayout title={en.meta.title} description={en.meta.description} locale="en">
+  <LandingPage locale="en" client:load />
+</LandingLayout>

@@ -443,7 +443,6 @@ function DashboardContent() {
                 <div className="text-[var(--text-small)] font-normal text-[#4B5563]">{isHi ? 'चालू' : 'Active'}</div>
                 <div className="text-[var(--text-title)] font-semibold text-[#1F2937] leading-tight tabular-nums">
                   {stats.activeCases}
-                  <span className="text-[var(--text-small)] font-normal text-[#4B5563]">/{stats.totalCases}</span>
                 </div>
               </div>
               <Briefcase className="w-5 h-5 text-[#15803D] shrink-0" />
