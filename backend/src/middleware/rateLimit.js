@@ -4,16 +4,8 @@
  */
 function createRateLimiter({ windowMs = 15 * 60 * 1000, max = 30, message = 'Too many requests. Please try again later.' } = {}) {
   const hits = new Map();
-
-  const timer = setInterval(() => {
-    const cutoff = Date.now() - windowMs;
-    for (const [key, timestamps] of hits.entries()) {
-      const fresh = timestamps.filter((t) => t > cutoff);
-      if (fresh.length === 0) hits.delete(key);
-      else hits.set(key, fresh);
-    }
-  }, Math.min(windowMs, 5 * 60 * 1000));
-  if (typeof timer.unref === 'function') timer.unref();
+  let lastPrune = 0;
+  const pruneEvery = Math.min(windowMs, 5 * 60 * 1000);
 
   return function rateLimit(req, res, next) {
     const ip =
@@ -24,6 +16,16 @@ function createRateLimiter({ windowMs = 15 * 60 * 1000, max = 30, message = 'Too
     const key = `${ip}:${req.baseUrl || ''}`;
     const now = Date.now();
     const cutoff = now - windowMs;
+
+    // Lazy cleanup inside request handler (no global setInterval — Workers/serverless safe)
+    if (now - lastPrune > pruneEvery || hits.size > 500) {
+      lastPrune = now;
+      for (const [k, timestamps] of hits.entries()) {
+        const fresh = timestamps.filter((t) => t > cutoff);
+        if (fresh.length === 0) hits.delete(k);
+        else hits.set(k, fresh);
+      }
+    }
 
     const existing = hits.get(key) || [];
     const recent = existing.filter((t) => t > cutoff);

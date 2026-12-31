@@ -15,7 +15,8 @@ async function connectDB() {
   if (!cached.promise) {
     cached.promise = mongoose
       .connect(uri, {
-        bufferCommands: false
+        bufferCommands: false,
+        serverSelectionTimeoutMS: 8000
       })
       .then((m) => {
         console.log(`MongoDB connected: ${m.connection.host}/${m.connection.name}`);

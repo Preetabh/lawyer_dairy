@@ -16,9 +16,10 @@ const {
 const router = express.Router();
 router.use(protect);
 
-const UPLOADS_ROOT = process.env.VERCEL
-  ? path.join('/tmp', 'uploads')
-  : path.join(__dirname, '..', '..', 'uploads');
+const UPLOADS_ROOT =
+  process.env.VERCEL || typeof __dirname === 'undefined'
+    ? path.join('/tmp', 'uploads')
+    : path.join(__dirname, '..', '..', 'uploads');
 try {
   fs.mkdirSync(UPLOADS_ROOT, { recursive: true });
 } catch {
