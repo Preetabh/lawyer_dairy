@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from '@/lib/link';
 import { useRouter } from '@/lib/navigation';
 import { useAuth } from '@/context/AuthContext';
@@ -6,9 +6,20 @@ import { useLanguage } from '@/context/LanguageContext';
 import { BrandLogo } from '@/components/BrandLogo';
 import { AlertCircle, Eye, EyeOff, Fingerprint, Loader2 } from 'lucide-react';
 
+function resolvePostLoginPath(role?: string) {
+  const nextParam =
+    typeof window !== 'undefined'
+      ? new URLSearchParams(window.location.search).get('next')
+      : null;
+  if (nextParam && nextParam.startsWith('/') && !nextParam.startsWith('//')) {
+    return nextParam;
+  }
+  return role === 'admin' ? '/admin' : '/dashboard';
+}
+
 export default function LoginPage() {
   const router = useRouter();
-  const { login, loginWithPasskey } = useAuth();
+  const { user, loading, login, loginWithPasskey } = useAuth();
   const { lang, setLang } = useLanguage();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -19,6 +30,13 @@ export default function LoginPage() {
   const passwordRef = useRef<HTMLInputElement>(null);
 
   const isHi = lang === 'hi';
+
+  // If the user already has a valid session, skip the login form and go straight to dashboard
+  useEffect(() => {
+    if (!loading && user) {
+      router.replace(resolvePostLoginPath(user.role));
+    }
+  }, [loading, user, router]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -34,17 +52,7 @@ export default function LoginPage() {
     setSubmitting(true);
     try {
       const loggedIn = await login(email.trim(), password);
-      const nextParam =
-        typeof window !== 'undefined'
-          ? new URLSearchParams(window.location.search).get('next')
-          : null;
-      const safeNext =
-        nextParam && nextParam.startsWith('/') && !nextParam.startsWith('//')
-          ? nextParam
-          : loggedIn?.role === 'admin'
-          ? '/admin'
-          : '/dashboard';
-      router.replace(safeNext);
+      router.replace(resolvePostLoginPath(loggedIn?.role));
     } catch (err: any) {
       setError(
         err.message ||
@@ -70,7 +78,7 @@ export default function LoginPage() {
     setPasskeyLoading(true);
     try {
       await loginWithPasskey(email);
-      router.replace('/dashboard');
+      router.replace(resolvePostLoginPath());
     } catch (err: any) {
       if (err?.name === 'NotAllowedError') {
         setError(
@@ -86,6 +94,29 @@ export default function LoginPage() {
       setPasskeyLoading(false);
     }
   };
+
+  if (loading || user) {
+    return (
+      <div
+        data-lang={lang}
+        className="min-h-[100dvh] bg-[#F8F7F4] text-[#1B2A4A] flex flex-col items-center justify-center gap-3 px-4"
+      >
+        <BrandLogo size={40} />
+        <div className="flex items-center gap-2 text-[14px] font-medium">
+          <Loader2 className="w-4 h-4 animate-spin text-[#C9A24B]" />
+          <span>
+            {user
+              ? isHi
+                ? 'डैशबोर्ड पर भेजा जा रहा है…'
+                : 'Redirecting to dashboard…'
+              : isHi
+              ? 'सेशन जांचा जा रहा है…'
+              : 'Checking session…'}
+          </span>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div

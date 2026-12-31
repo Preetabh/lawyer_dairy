@@ -30,6 +30,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useLanguage } from '@/context/LanguageContext';
+import { InstallAppButton } from '@/components/PwaManager';
 
 interface QuickTile {
   href?: string;
@@ -348,8 +349,9 @@ export function AppShell({
                       })}
                     </div>
 
-                    {/* Clean Footer Rows: Admin (admins only) · Profile · Settings · Sign Out */}
+                    {/* Clean Footer Rows: Install App · Admin (admins only) · Profile · Settings · Sign Out */}
                     <div className="pt-2 border-t border-[#E5E8EF] space-y-1">
+                      <InstallAppButton />
                       {user?.role === 'admin' && (
                         <Link
                           href="/admin"

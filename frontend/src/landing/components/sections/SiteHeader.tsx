@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { site } from "@/landing/config/site";
 import type { Dictionary, Locale } from "@/landing/content/types";
 import { ButtonLink } from "@/landing/components/ui/ButtonLink";
@@ -42,6 +43,23 @@ function LanguageSwitch({ locale, label }: { locale: Locale; label: string }) {
 }
 
 export function SiteHeader({ dict, locale }: { dict: Dictionary; locale: Locale }) {
+  const [hasSession, setHasSession] = useState(false);
+
+  useEffect(() => {
+    try {
+      setHasSession(Boolean(window.localStorage.getItem("nl_token")));
+    } catch {
+      setHasSession(false);
+    }
+  }, []);
+
+  const authHref = hasSession ? "/dashboard" : site.links.signIn;
+  const authLabel = hasSession
+    ? locale === "hi"
+      ? "डैशबोर्ड"
+      : "Dashboard"
+    : dict.nav.signIn;
+
   const links = [
     { href: "#features", label: dict.nav.features },
     { href: "#pricing", label: dict.nav.pricing },
@@ -64,12 +82,12 @@ export function SiteHeader({ dict, locale }: { dict: Dictionary; locale: Locale 
       </nav>
       <div className="flex items-center gap-3 lg:justify-end lg:gap-5">
         <LanguageSwitch locale={locale} label={dict.nav.language} />
-        <a href={site.links.signIn} className="flex min-h-11 items-center text-sm font-semibold lg:hidden">
-          {dict.nav.signIn}
+        <a href={authHref} className="flex min-h-11 items-center text-sm font-semibold lg:hidden">
+          {authLabel}
         </a>
         <div className="hidden lg:block">
-          <ButtonLink href={site.links.signIn} variant="line">
-            {dict.nav.signIn}
+          <ButtonLink href={authHref} variant="line">
+            {authLabel}
           </ButtonLink>
         </div>
       </div>

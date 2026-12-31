@@ -113,11 +113,11 @@ export function InstallAppButton({
         type="button"
         onClick={handleInstall}
         title={isHi ? 'ऐप होम स्क्रीन पर जोड़ें' : 'Add app to Home Screen'}
-        className={`w-full flex items-center rounded-[8px] border border-[#C9A24B]/45 bg-[#24375E] text-[#C9A24B] hover:bg-[#2F4674] text-[var(--text-table)] font-semibold min-h-[2.75rem] transition ${
+        className={`w-full flex text-gray-200  items-center rounded-[8px] border border-[#C9A24B]/45 bg-[#24375E] text-[#C9A24B] hover:bg-[#2F4674] text-[var(--text-table)] font-semibold min-h-[2.75rem] transition ${
           collapsed ? 'lg:justify-center lg:px-0 px-3 py-2 gap-2.5' : 'px-3 py-2 gap-2.5'
         }`}
       >
-        <Download className="w-4 h-4 shrink-0" />
+        <Download className="w-4 h-4 text-gray-200 shrink-0 " />
         <span className={`truncate ${collapsed ? 'lg:hidden' : ''}`}>
           {canPrompt
             ? isHi

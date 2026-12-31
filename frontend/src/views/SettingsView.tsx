@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { AppShell } from '@/components/AppShell';
 import { useAuth } from '@/context/AuthContext';
 import { useLanguage } from '@/context/LanguageContext';
+import { InstallAppButton } from '@/components/PwaManager';
 import { toast } from '@/components/Toaster';
 import { apiFetch } from '@/lib/api';
 import {
@@ -379,6 +380,21 @@ export default function SettingsPage() {
                   </button>
                 ))}
               </div>
+            </div>
+
+            <div className="nl-card p-4 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-[var(--text-body)] font-semibold text-[#1B2A4A] flex items-center gap-2">
+                  <Download className="w-4 h-4 text-[#1B2A4A]" />
+                  {isHi ? 'ऐप इंस्टॉल करें' : 'Install App'}
+                </h2>
+              </div>
+              <p className="text-[var(--text-small)] text-[#4B5563]">
+                {isHi
+                  ? 'तेज़ और आसान इस्तेमाल के लिए CourtRegister को अपने फ़ोन की होम स्क्रीन पर इंस्टॉल करें।'
+                  : 'Install CourtRegister on your phone or desktop for fast, one-tap access.'}
+              </p>
+              <InstallAppButton />
             </div>
 
             <div className="nl-card p-4 space-y-2.5">
