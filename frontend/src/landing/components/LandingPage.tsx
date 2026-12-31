@@ -1,4 +1,5 @@
 import { plans, site } from "@/landing/config/site";
+import { PwaRegister } from "@/components/PwaManager";
 import { en } from "@/landing/content/en";
 import { hi } from "@/landing/content/hi";
 import type { Dictionary, Locale } from "@/landing/content/types";
@@ -41,6 +42,7 @@ export function LandingPage({ dict: dictProp, locale }: { dict?: Dictionary; loc
   const dict = dictProp ?? (locale === "hi" ? hi : en);
   return (
     <MotionProvider>
+      <PwaRegister />
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData(dict, locale)).replace(/</g, "\\u003c") }}
