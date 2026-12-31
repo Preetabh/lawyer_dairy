@@ -230,3 +230,240 @@ export function InstallAppButton({
     </>
   );
 }
+
+const DAILY_PROMPT_KEY = 'cr_install_prompt_date';
+
+function getTodayKey(): string {
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+export function DailyInstallPrompt() {
+  const { lang } = useLanguage();
+  const isHi = lang === 'hi';
+  const [open, setOpen] = useState(false);
+  const [showGuide, setShowGuide] = useState(false);
+  const [canPrompt, setCanPrompt] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    if (isStandaloneMode()) return;
+
+    const syncPrompt = () => {
+      if (isStandaloneMode()) {
+        setOpen(false);
+        setShowGuide(false);
+        return;
+      }
+      setCanPrompt(Boolean(deferredPrompt));
+    };
+    syncPrompt();
+    listeners.add(syncPrompt);
+
+    let lastDate = '';
+    try {
+      lastDate = window.localStorage.getItem(DAILY_PROMPT_KEY) || '';
+    } catch {
+      lastDate = '';
+    }
+
+    let timer: number | undefined;
+    if (lastDate !== getTodayKey()) {
+      timer = window.setTimeout(() => {
+        if (!isStandaloneMode()) {
+          setCanPrompt(Boolean(deferredPrompt));
+          setOpen(true);
+        }
+      }, 2500);
+    }
+
+    return () => {
+      listeners.delete(syncPrompt);
+      if (timer) window.clearTimeout(timer);
+    };
+  }, []);
+
+  const dismissForToday = () => {
+    try {
+      window.localStorage.setItem(DAILY_PROMPT_KEY, getTodayKey());
+    } catch {
+      // ignore storage failure
+    }
+    setOpen(false);
+    setShowGuide(false);
+  };
+
+  const handleInstall = async () => {
+    if (deferredPrompt) {
+      const promptEvent = deferredPrompt;
+      deferredPrompt = null;
+      notify();
+      try {
+        await promptEvent.prompt();
+        await promptEvent.userChoice;
+        dismissForToday();
+      } catch {
+        setShowGuide(true);
+      }
+      return;
+    }
+    setShowGuide(true);
+  };
+
+  if (!open) return null;
+
+  const ios = isIosDevice();
+  const insecureLan =
+    typeof window !== 'undefined' &&
+    !window.isSecureContext &&
+    window.location.hostname !== 'localhost' &&
+    window.location.hostname !== '127.0.0.1';
+
+  return (
+    <div
+      className="fixed inset-0 z-[95] flex items-end sm:items-center justify-center bg-black/45 backdrop-blur-[1px] p-0 sm:p-4 animate-nl-backdrop no-print"
+      onClick={dismissForToday}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={isHi ? 'CourtRegister इंस्टॉल करें' : 'Install CourtRegister'}
+        className="w-full sm:max-w-[390px] bg-white rounded-t-2xl sm:rounded-[14px] shadow-2xl overflow-hidden animate-nl-sheet pb-safe"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between gap-2 px-4 py-3 bg-[#1B2A4A] text-white">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <img
+              src="/icons/icon-192.png"
+              alt=""
+              width={28}
+              height={28}
+              className="w-7 h-7 rounded-lg shrink-0"
+            />
+            <h2 className="nl-modal-title truncate">
+              {isHi ? 'CourtRegister इंस्टॉल करें' : 'Install CourtRegister'}
+            </h2>
+          </div>
+          <button
+            type="button"
+            onClick={dismissForToday}
+            aria-label="Close"
+            className="min-w-[2.5rem] min-h-[2.5rem] flex items-center justify-center rounded-[8px] hover:bg-[#24375E] text-white shrink-0"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        <div className="p-4 sm:p-5 space-y-4 text-[var(--text-body)] text-[#1F2937]">
+          {!showGuide ? (
+            <>
+              <p className="text-[var(--text-table)] text-[#4B5563]">
+                {isHi
+                  ? 'तेज़ और 1-टैप इस्तेमाल के लिए ऐप को अपनी होम स्क्रीन पर जोड़ें।'
+                  : 'Add CourtRegister to your home screen for fast, one-tap access every day.'}
+              </p>
+              <div className="flex items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={dismissForToday}
+                  className="flex-1 min-h-[42px] rounded-[10px] border border-[#D1D5DB] bg-white px-3 text-[13.5px] font-medium text-[#374151] hover:bg-[#F3F4F6] transition"
+                >
+                  {isHi ? 'बाद में' : 'Later'}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleInstall}
+                  className="nl-btn-primary flex-1 !min-h-[42px] !text-[13.5px] inline-flex items-center justify-center gap-2"
+                >
+                  <Download className="w-4 h-4 shrink-0" />
+                  <span>
+                    {canPrompt
+                      ? isHi
+                        ? 'इंस्टॉल करें'
+                        : 'Install App'
+                      : isHi
+                      ? 'होम स्क्रीन पर जोड़ें'
+                      : 'Add to Home Screen'}
+                  </span>
+                </button>
+              </div>
+            </>
+          ) : (
+            <>
+              {ios ? (
+                <ol className="space-y-3 list-decimal list-inside text-[var(--text-table)]">
+                  <li>
+                    {isHi ? (
+                      <>
+                        Safari में नीचे{' '}
+                        <span className="inline-flex items-center gap-1 font-semibold">
+                          <Share className="w-4 h-4 inline" /> Share
+                        </span>{' '}
+                        आइकन दबाएँ।
+                      </>
+                    ) : (
+                      <>
+                        In Safari, tap the{' '}
+                        <span className="inline-flex items-center gap-1 font-semibold">
+                          <Share className="w-4 h-4 inline" /> Share
+                        </span>{' '}
+                        button.
+                      </>
+                    )}
+                  </li>
+                  <li>
+                    {isHi ? (
+                      <>
+                        <span className="inline-flex items-center gap-1 font-semibold">
+                          <PlusSquare className="w-4 h-4 inline" /> Add to Home Screen
+                        </span>{' '}
+                        चुनें और <strong>Add</strong> दबाएँ।
+                      </>
+                    ) : (
+                      <>
+                        Tap{' '}
+                        <span className="inline-flex items-center gap-1 font-semibold">
+                          <PlusSquare className="w-4 h-4 inline" /> Add to Home Screen
+                        </span>{' '}
+                        and then tap <strong>Add</strong>.
+                      </>
+                    )}
+                  </li>
+                </ol>
+              ) : (
+                <div className="space-y-3">
+                  <div className="flex items-start gap-2.5 text-[var(--text-table)] text-[#4B5563]">
+                    <Smartphone className="w-5 h-5 text-[#1B2A4A] shrink-0 mt-0.5" />
+                    <p>
+                      {isHi
+                        ? 'Chrome / Edge मेनू (⋮) खोलें और "Add to Home screen" या "Install app" चुनें।'
+                        : 'Open your browser menu (⋮) and choose "Add to Home screen" or "Install app".'}
+                    </p>
+                  </div>
+                  {insecureLan && (
+                    <p className="text-[var(--text-small)] text-[#4B5563] bg-[#F8F7F4] border border-[#E5E7EB] rounded-[8px] p-3">
+                      {isHi
+                        ? 'नोट: ऑटोमैटिक 1-टैप इंस्टॉल HTTPS लाइव URL पर काम करता है।'
+                        : 'Note: One-tap standalone PWA install requires HTTPS when deployed live.'}
+                    </p>
+                  )}
+                </div>
+              )}
+
+              <button
+                type="button"
+                onClick={dismissForToday}
+                className="nl-btn-primary w-full"
+              >
+                {isHi ? 'ठीक है' : 'Got it'}
+              </button>
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

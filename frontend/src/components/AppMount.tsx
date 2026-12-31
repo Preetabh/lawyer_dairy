@@ -3,7 +3,7 @@ import { AuthProvider } from '@/context/AuthContext';
 import { LanguageProvider } from '@/context/LanguageContext';
 import { TopProgressBar } from '@/components/TopProgressBar';
 import { Toaster } from '@/components/Toaster';
-import { PwaRegister } from '@/components/PwaManager';
+import { DailyInstallPrompt, PwaRegister } from '@/components/PwaManager';
 
 export function AppMount({ children }: { children: React.ReactNode }) {
   return (
@@ -14,6 +14,7 @@ export function AppMount({ children }: { children: React.ReactNode }) {
         </Suspense>
         <Toaster />
         <PwaRegister />
+        <DailyInstallPrompt />
         {children}
       </AuthProvider>
     </LanguageProvider>
