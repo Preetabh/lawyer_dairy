@@ -96,7 +96,7 @@ export function Features({ text, screenText }: Props) {
   const [titleStart, titleEnd] = splitAtComma(text.title);
 
   return (
-    <section id="features" aria-labelledby="features-title" className="relative overflow-hidden px-4 py-13 lg:px-6 lg:py-[92px]">
+    <section id="features" aria-labelledby="features-title" className="relative overflow-hidden px-4 py-[52px] lg:px-6 lg:py-[92px]">
       <Crosses className="top-20 right-20 hidden opacity-15 lg:block" />
       <div className="relative mx-auto max-w-[1240px]">
         <h2 id="features-title" className="text-center text-[26px] leading-[1.3] font-semibold tracking-tight lg:text-[40px]">

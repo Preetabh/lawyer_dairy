@@ -31,7 +31,7 @@ export function AppShowcase({ dict }: { dict: Dictionary }) {
   const { appCard } = dict;
 
   return (
-    <section aria-labelledby="app-title" className="px-3 pb-13 lg:px-6 lg:pb-20">
+    <section aria-labelledby="app-title" className="px-3 pb-[52px] lg:px-6 lg:pb-20">
       <Reveal>
         <div className="relative mx-auto max-w-[1240px] overflow-hidden rounded-[26px] bg-ink px-5 py-9 text-white lg:rounded-[36px] lg:px-12 lg:py-[60px] xl:px-20">
           <Dots cols={14} rows={8} className="top-12 left-10 hidden opacity-40 lg:block" />

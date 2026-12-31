@@ -10,7 +10,7 @@ export function Faq({ text }: { text: Dictionary["faq"] }) {
   const reduceMotion = useReducedMotion();
 
   return (
-    <section id="faq" aria-labelledby="faq-title" className="px-4 pb-13 lg:px-6 lg:pb-24">
+    <section id="faq" aria-labelledby="faq-title" className="px-4 pb-[52px] lg:px-6 lg:pb-24">
       <div className="mx-auto max-w-[1040px]">
         <h2 id="faq-title" className="text-center text-[26px] leading-[1.3] font-semibold tracking-tight lg:text-[32px]">
           {text.title}

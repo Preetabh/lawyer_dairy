@@ -9,12 +9,16 @@
 }
 
 @layer base {
-  html {
+  html[data-page='landing'] {
+    font-size: 16px;
+    background: #ffffff;
+    background-image: none;
     scroll-behavior: smooth;
     font-family: var(--font-poppins), system-ui, sans-serif;
   }
-  body.lp-body {
+  html[data-page='landing'] body.lp-body {
     background: #ffffff;
+    background-image: none;
     color: #14213d;
     font-family: var(--font-poppins), system-ui, sans-serif;
     overflow-x: hidden;

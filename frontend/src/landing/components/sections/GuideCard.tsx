@@ -9,7 +9,7 @@ export function GuideCard({ dict }: { dict: Dictionary }) {
   const { guide } = dict;
 
   return (
-    <section aria-labelledby="guide-title" className="px-3 pb-13 lg:px-6 lg:pb-20">
+    <section aria-labelledby="guide-title" className="px-3 pb-[52px] lg:px-6 lg:pb-20">
       <Reveal>
         <div className="relative mx-auto max-w-[1240px] overflow-hidden rounded-[26px] bg-ink px-6 py-9 text-white lg:rounded-[36px] lg:px-12 lg:py-20 xl:px-[90px]">
           <Dots cols={12} rows={7} className="top-10 left-12 hidden opacity-40 lg:block" />

@@ -36,3 +36,51 @@ export function planMath({ months, price }: Plan) {
     saving: monthly * months - price,
   };
 }
+
+/** Pre-filled WhatsApp URL carrying the exact selected plan details. */
+export function buildPlanWhatsAppUrl({
+  name,
+  price,
+  months,
+  perMonth,
+  isExact,
+  saving,
+  bestValue,
+  locale,
+}: {
+  name: string;
+  price: number;
+  months: Plan["months"];
+  perMonth: number;
+  isExact: boolean;
+  saving: number;
+  bestValue?: boolean;
+  locale: "en" | "hi";
+}): string {
+  const message =
+    locale === "hi"
+      ? [
+          `नमस्ते DigentTech, मुझे CourtRegister का "${name}" प्लान लेना है।`,
+          ``,
+          `प्लान विवरण:`,
+          `• अवधि: ${name} (${months} माह)${bestValue ? " — सबसे किफ़ायती" : ""}`,
+          `• कुल शुल्क: ₹${price}`,
+          `• प्रति माह: ${isExact ? `₹${perMonth}` : `लगभग ₹${perMonth}`}/माह`,
+          ...(saving > 0 ? [`• बचत: ₹${saving}`] : []),
+          ``,
+          `कृपया आगे की प्रक्रिया बताएँ।`,
+        ].join("\n")
+      : [
+          `Namaste DigentTech, I would like to subscribe to the CourtRegister "${name}" plan.`,
+          ``,
+          `Plan Details:`,
+          `• Duration: ${name} (${months} ${months === 1 ? "month" : "months"})${bestValue ? " — Best Value" : ""}`,
+          `• Total Price: ₹${price}`,
+          `• Effective Rate: ${isExact ? `₹${perMonth}` : `~₹${perMonth}`}/month`,
+          ...(saving > 0 ? [`• Saving: ₹${saving}`] : []),
+          ``,
+          `Please share the activation and payment details.`,
+        ].join("\n");
+
+  return `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(message)}`;
+}

@@ -22,7 +22,7 @@ function Ring() {
 
 export function Benefits({ dict }: { dict: Dictionary }) {
   return (
-    <section aria-labelledby="benefits-title" className="relative overflow-hidden bg-ink px-4 py-13 text-white lg:py-[84px]">
+    <section aria-labelledby="benefits-title" className="relative overflow-hidden bg-ink px-4 py-[52px] text-white lg:py-[84px]">
       <Crosses className="top-3.5 left-10 hidden opacity-50 lg:block" />
       <Reveal>
         <div className="relative mx-auto max-w-[1100px]">

@@ -14,14 +14,14 @@
 }
 
 @layer base {
-  /* Default A (old A−, 13px root) for compact, crisp readability across screens */
-  html {
+  /* Default A (old A−, 13px root) for compact, crisp readability across app screens only */
+  html:not([data-page='landing']) {
     font-size: 81.25%;
     scroll-behavior: auto;
   }
 
   /* A− (xxs: 12px) / A (xs: 13px Default) / A+ (sm: 14px Large) */
-  html[data-font-size='xxs'] {
+  html:not([data-page='landing'])[data-font-size='xxs'] {
     font-size: 75%;
     --text-title: clamp(1.15rem, 1.05rem + 0.5vw, 1.45rem);
     --text-heading: clamp(1rem, 0.95rem + 0.25vw, 1.2rem);
@@ -29,7 +29,7 @@
     --text-small: 1rem;
     --text-control: 1.3333rem;
   }
-  html[data-font-size='xs'] {
+  html:not([data-page='landing'])[data-font-size='xs'] {
     font-size: 81.25%;
     --text-title: clamp(1.2rem, 1.1rem + 0.6vw, 1.55rem);
     --text-heading: clamp(1.0625rem, 1rem + 0.3vw, 1.25rem);
@@ -37,27 +37,27 @@
     --text-small: 1rem;
     --text-control: 1.2308rem;
   }
-  html[data-font-size='sm'] {
+  html:not([data-page='landing'])[data-font-size='sm'] {
     font-size: 87.5%;
     --text-table: 0.9286rem;
     --text-small: 0.9286rem;
     --text-control: 1.1429rem;
   }
-  html[data-font-size='md'] {
+  html:not([data-page='landing'])[data-font-size='md'] {
     font-size: 93.75%;
     --text-table: clamp(0.875rem, 0.85rem + 0.15vw, 0.9375rem);
     --text-small: 0.8667rem;
     --text-control: 1.0667rem;
   }
-  html[data-font-size='lg'] {
+  html:not([data-page='landing'])[data-font-size='lg'] {
     font-size: 100%;
     --text-table: clamp(0.875rem, 0.85rem + 0.15vw, 0.9375rem);
     --text-small: 0.8125rem;
     --text-control: 1rem;
   }
 
-  html,
-  body {
+  html:not([data-page='landing']),
+  body:not(.lp-body) {
     background-color: #f2f4f8;
     background-image: radial-gradient(rgba(27, 42, 74, 0.045) 1px, transparent 1px);
     background-size: 20px 20px;

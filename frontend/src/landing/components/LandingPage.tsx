@@ -57,7 +57,7 @@ export function LandingPage({ dict: dictProp, locale }: { dict?: Dictionary; loc
         <Hero dict={dict} />
         <Benefits dict={dict} />
         <Features text={dict.features} screenText={dict.screens} />
-        <Pricing dict={dict} />
+        <Pricing dict={dict} locale={locale} />
         <GuideCard dict={dict} />
         <Faq text={dict.faq} />
         <AppShowcase dict={dict} />
