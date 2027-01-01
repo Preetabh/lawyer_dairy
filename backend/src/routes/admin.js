@@ -10,6 +10,7 @@ const CaseDocument = require('../models/CaseDocument');
 const HandbookNote = require('../models/HandbookNote');
 const PasswordResetOtp = require('../models/PasswordResetOtp');
 const EmailVerificationOtp = require('../models/EmailVerificationOtp');
+const SiteVisit = require('../models/SiteVisit');
 const { deleteFromCloudinary } = require('../utils/cloudinary');
 const { protect, requireAdmin, isAdminUser, computeSubscriptionInfo } = require('../middleware/auth');
 
@@ -171,7 +172,30 @@ function monthKeyOf(value) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 }
 
-// GET /api/admin/overview — platform totals, expiry watchlists, login metrics, and 6-month charts
+function istDateKey(date = new Date()) {
+  const ist = new Date(date.getTime() + 5.5 * 60 * 60 * 1000);
+  return ist.toISOString().slice(0, 10);
+}
+
+function decodePageKey(k) {
+  if (k === 'home') return '/';
+  return k.replace(/__/g, '/');
+}
+
+function lastNDaysKeys(n = 7) {
+  const keys = [];
+  const now = new Date();
+  for (let i = n - 1; i >= 0; i--) {
+    const d = new Date(now.getTime() - i * 86400000);
+    const key = istDateKey(d);
+    const ist = new Date(d.getTime() + 5.5 * 60 * 60 * 1000);
+    const label = ist.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+    keys.push({ key, label });
+  }
+  return keys;
+}
+
+// GET /api/admin/overview — platform totals, expiry watchlists, login metrics, site visits, and 6-month charts
 router.get('/overview', async (_req, res, next) => {
   try {
     const now = new Date();
@@ -182,12 +206,19 @@ router.get('/overview', async (_req, res, next) => {
     const buckets = lastSixMonthsBuckets();
     const bucketMap = new Map(buckets.map((b) => [b.key, b]));
     const oldestStart = new Date(buckets[0].year, buckets[0].month, 1);
+    const visitKeys30 = lastNDaysKeys(30);
+    const visitKeys7 = visitKeys30.slice(-7);
+    const todayKey = istDateKey(now);
+    const yesterdayKey = istDateKey(new Date(now.getTime() - 86400000));
 
-    const [users, maps, recentCasesForChart, recentFeesForChart] = await Promise.all([
+    const [users, maps, recentCasesForChart, recentFeesForChart, visitDocs] = await Promise.all([
       User.find({}).select('-passwordHash'),
       aggregateUsageMaps(),
       Case.find({ createdAt: { $gte: oldestStart } }).select('createdAt').lean(),
-      FeeTransaction.find({ date: { $gte: oldestStart } }).select('date amount').lean()
+      FeeTransaction.find({ date: { $gte: oldestStart } }).select('date amount').lean(),
+      SiteVisit.find({ dateKey: { $gte: visitKeys30[0].key } })
+        .select('dateKey totalViews uniqueVisitors pages')
+        .lean()
     ]);
 
     const enriched = users.map((u) => formatAdminUser(u, maps));
@@ -296,8 +327,40 @@ router.get('/overview', async (_req, res, next) => {
       totalCollectedFees: enriched.reduce((s, u) => s + u.counts.collectedFee, 0)
     };
 
+    const visitMap = new Map(visitDocs.map((v) => [v.dateKey, v]));
+    const todayVisit = visitMap.get(todayKey);
+    const yesterdayVisit = visitMap.get(yesterdayKey);
+    const dailyTrend = visitKeys7.map(({ key, label }) => {
+      const row = visitMap.get(key);
+      return {
+        dateKey: key,
+        label,
+        unique: row?.uniqueVisitors || 0,
+        views: row?.totalViews || 0
+      };
+    });
+    const topPagesToday = todayVisit?.pages
+      ? Object.entries(todayVisit.pages)
+          .map(([k, views]) => ({ path: decodePageKey(k), views: Number(views) || 0 }))
+          .sort((a, b) => b.views - a.views)
+          .slice(0, 6)
+      : [];
+
+    const traffic = {
+      todayUnique: todayVisit?.uniqueVisitors || 0,
+      todayViews: todayVisit?.totalViews || 0,
+      yesterdayUnique: yesterdayVisit?.uniqueVisitors || 0,
+      yesterdayViews: yesterdayVisit?.totalViews || 0,
+      last7DaysViews: dailyTrend.reduce((s, d) => s + d.views, 0),
+      last7DaysUniqueSum: dailyTrend.reduce((s, d) => s + d.unique, 0),
+      last30DaysViews: visitDocs.reduce((s, d) => s + (d.totalViews || 0), 0),
+      dailyTrend,
+      topPagesToday
+    };
+
     res.json({
       stats,
+      traffic,
       monthlyTrends: buckets.map(({ key, label, signups, activeLogins, casesAdded, feesCollected }) => ({
         key,
         label,

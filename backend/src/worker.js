@@ -18,7 +18,8 @@ export default {
     // Route requests through a single Durable Object so Mongoose's MongoDB TCP
     // connection pool lives inside one persistent I/O context (prevents Workers
     // cross-request promise cancellation and hung 500s on concurrent requests).
-    const id = env.API_DO.idFromName('primary');
+    const doKey = env.CF_VERSION?.id ? `api-${env.CF_VERSION.id}` : 'primary';
+    const id = env.API_DO.idFromName(doKey);
     const stub = env.API_DO.get(id);
     return stub.fetch(request);
   }

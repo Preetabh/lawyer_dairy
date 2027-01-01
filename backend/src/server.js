@@ -2,9 +2,12 @@ require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
 const mongoose = require('mongoose');
+const crypto = require('crypto');
 const connectDB = require('./config/db');
 const User = require('./models/User');
+const SiteVisit = require('./models/SiteVisit');
 const { createRateLimiter } = require('./middleware/rateLimit');
+const { sanitizeRequest } = require('./middleware/sanitize');
 
 const authRoutes = require('./routes/auth');
 const passkeyRoutes = require('./routes/passkey');
@@ -29,6 +32,7 @@ app.use((_req, res, next) => {
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   res.setHeader('Permissions-Policy', 'camera=(), microphone=(self), geolocation=()');
   res.setHeader('Cross-Origin-Resource-Policy', 'same-site');
+  res.setHeader('Content-Security-Policy', "default-src 'none'; frame-ancestors 'none'");
   if (process.env.NODE_ENV === 'production') {
     res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
   }
@@ -70,17 +74,33 @@ const corsOptions = {
 app.use(cors(corsOptions));
 app.options('*', cors(corsOptions));
 app.use(express.json({ limit: '2mb' }));
+app.use(sanitizeRequest);
 
-// Rate limiters protecting auth / OTP endpoints from brute force
+// Rate limiters protecting auth / OTP / admin endpoints from brute force
 const authLimiter = createRateLimiter({
   windowMs: 15 * 60 * 1000,
   max: 60,
   message: 'Too many authentication requests. Please wait a few minutes.'
 });
+const loginLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 15,
+  message: 'Too many login attempts. Please wait 15 minutes and try again.'
+});
+const registerLimiter = createRateLimiter({
+  windowMs: 60 * 60 * 1000,
+  max: 10,
+  message: 'Too many signup attempts from this network. Please try again later.'
+});
 const otpLimiter = createRateLimiter({
   windowMs: 15 * 60 * 1000,
   max: 12,
   message: 'Too many OTP requests. Please try again after 15 minutes.'
+});
+const adminLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 120,
+  message: 'Too many admin requests. Please slow down.'
 });
 
 function healthPayload() {
@@ -146,6 +166,69 @@ app.get('/api/public/stats', async (_req, res) => {
   }
 });
 
+// Lightweight anonymous site visit tracking (IST daily unique visitors + page views, zero raw IP/PII)
+const visitLimiter = createRateLimiter({
+  windowMs: 60 * 1000,
+  max: 40,
+  message: 'Too many visit pings'
+});
+
+function getIstDateKey(date = new Date()) {
+  const ist = new Date(date.getTime() + 5.5 * 60 * 60 * 1000);
+  return ist.toISOString().slice(0, 10);
+}
+
+function normalizeVisitPath(raw) {
+  const p = String(raw || '/').split('?')[0].split('#')[0].trim();
+  if (!p || !p.startsWith('/')) return '/';
+  if (/^\/cases\/[a-f0-9]{24}$/i.test(p)) return '/cases/:id';
+  return p.slice(0, 60).replace(/\/+$/, '') || '/';
+}
+
+function encodePageKey(p) {
+  if (p === '/') return 'home';
+  return p.replace(/\//g, '__').replace(/\./g, '_');
+}
+
+app.post('/api/public/visit', visitLimiter, async (req, res) => {
+  try {
+    const cleanPath = normalizeVisitPath(req.body?.path);
+    // Do not count admin console refreshes as public visitors
+    if (cleanPath === '/admin' || cleanPath.startsWith('/admin/')) {
+      return res.status(200).json({ ok: true, skipped: true });
+    }
+    const rawVisitorId = String(req.body?.visitorId || '').trim().slice(0, 128);
+    const fallbackSeed = `${req.headers['user-agent'] || ''}|${req.headers['accept-language'] || ''}`;
+    const dateKey = getIstDateKey();
+    const visitorHash = crypto
+      .createHash('sha256')
+      .update(`${dateKey}:${rawVisitorId || fallbackSeed}`)
+      .digest('hex')
+      .slice(0, 20);
+
+    const pageKey = encodePageKey(cleanPath);
+    await connectDB();
+
+    const doc = await SiteVisit.findOneAndUpdate(
+      { dateKey },
+      {
+        $inc: { totalViews: 1, [`pages.${pageKey}`]: 1 },
+        $addToSet: { visitorHashes: visitorHash }
+      },
+      { upsert: true, new: true, setDefaultsOnInsert: true }
+    );
+
+    const uniqueCount = Array.isArray(doc?.visitorHashes) ? doc.visitorHashes.length : 0;
+    if (doc && doc.uniqueVisitors !== uniqueCount) {
+      await SiteVisit.updateOne({ _id: doc._id }, { $set: { uniqueVisitors: uniqueCount } });
+    }
+
+    res.status(200).json({ ok: true });
+  } catch {
+    res.status(200).json({ ok: false });
+  }
+});
+
 app.get('/', (_req, res) => {
   res.json({ status: 'ok', service: 'CourtRegister API', health: '/api/v1/health' });
 });
@@ -160,6 +243,8 @@ app.use('/api', async (_req, _res, next) => {
   }
 });
 
+app.use('/api/auth/login', loginLimiter);
+app.use('/api/auth/register', registerLimiter);
 app.use('/api/auth/send-signup-otp', otpLimiter);
 app.use('/api/auth/verify-signup-otp', otpLimiter);
 app.use('/api/auth/forgot-password', otpLimiter);
@@ -175,7 +260,7 @@ app.use('/api/documents', documentRoutes);
 app.use('/api/handbook', handbookRoutes);
 app.use('/api/backup', backupRoutes);
 app.use('/api/import', importRoutes);
-app.use('/api/admin', adminRoutes);
+app.use('/api/admin', adminLimiter, adminRoutes);
 
 // 404 handler
 app.use((_req, res) => {

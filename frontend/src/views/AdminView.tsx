@@ -37,7 +37,8 @@ import {
   CalendarClock,
   Copy,
   Check,
-  Sparkles
+  Sparkles,
+  Globe
 } from 'lucide-react';
 
 interface AdminStats {
@@ -63,6 +64,25 @@ interface AdminStats {
   totalReminders: number;
   totalAgreedFees: number;
   totalCollectedFees: number;
+}
+
+interface TrafficDay {
+  dateKey: string;
+  label: string;
+  unique: number;
+  views: number;
+}
+
+interface TrafficStats {
+  todayUnique: number;
+  todayViews: number;
+  yesterdayUnique: number;
+  yesterdayViews: number;
+  last7DaysViews: number;
+  last7DaysUniqueSum: number;
+  last30DaysViews: number;
+  dailyTrend: TrafficDay[];
+  topPagesToday: Array<{ path: string; views: number }>;
 }
 
 interface MonthlyPoint {
@@ -339,6 +359,75 @@ function userInitials(name: string): string {
     .join('');
 }
 
+function DailyVisitorsChart({ data }: { data: TrafficDay[] }) {
+  const maxVal = Math.max(1, ...data.flatMap((d) => [d.unique, d.views]));
+  return (
+    <div className="space-y-2">
+      <div className="flex items-center justify-between gap-2">
+        <div className="min-w-0">
+          <h3 className="text-[13.5px] font-semibold text-[#1B2A4A] leading-tight">
+            Site Visitors (Last 7 Days)
+          </h3>
+          <p className="text-[11.5px] text-[#4B5563]">Unique visitors vs page views (IST)</p>
+        </div>
+        <div className="flex items-center gap-2.5 text-[11.5px] text-[#4B5563] shrink-0">
+          <span className="inline-flex items-center gap-1">
+            <span className="w-2 h-2 rounded-full bg-[#15803D]" /> Unique
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <span className="w-2 h-2 rounded-full bg-[#2563EB]" /> Views
+          </span>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-7 gap-1.5 items-end h-[112px] pt-4 pb-1 px-1 border-b border-[#E5E8EF]">
+        {data.map((d) => {
+          const uPct = d.unique > 0 ? Math.max(12, Math.round((d.unique / maxVal) * 100)) : 5;
+          const vPct = d.views > 0 ? Math.max(12, Math.round((d.views / maxVal) * 100)) : 5;
+          return (
+            <div key={d.dateKey} className="flex flex-col items-center justify-end h-full min-w-0">
+              <div className="w-full flex items-end justify-center gap-0.5 h-full">
+                <div className="flex flex-col items-center justify-end h-full flex-1 max-w-[14px]">
+                  <span className="text-[11px] font-semibold text-[#15803D] tabular-nums mb-0.5 leading-none">
+                    {d.unique > 0 ? d.unique : ''}
+                  </span>
+                  <div
+                    title={`${d.label}: ${d.unique} unique visitor(s)`}
+                    className={`w-full rounded-t-[4px] transition-all duration-300 ${
+                      d.unique > 0 ? 'bg-[#15803D]' : 'bg-[#E5E8EF]'
+                    }`}
+                    style={{ height: `${uPct}%` }}
+                  />
+                </div>
+                <div className="flex flex-col items-center justify-end h-full flex-1 max-w-[14px]">
+                  <span className="text-[11px] font-semibold text-[#2563EB] tabular-nums mb-0.5 leading-none">
+                    {d.views > 0 ? d.views : ''}
+                  </span>
+                  <div
+                    title={`${d.label}: ${d.views} view(s)`}
+                    className={`w-full rounded-t-[4px] transition-all duration-300 ${
+                      d.views > 0 ? 'bg-[#2563EB]' : 'bg-[#E5E8EF]'
+                    }`}
+                    style={{ height: `${vPct}%` }}
+                  />
+                </div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      <div className="grid grid-cols-7 gap-1 text-center">
+        {data.map((d) => (
+          <div key={d.dateKey} className="text-[11px] font-semibold text-[#4B5563] tabular-nums truncate">
+            {d.label}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function MonthlyGroupedChart({ data }: { data: MonthlyPoint[] }) {
   const maxVal = Math.max(1, ...data.flatMap((d) => [d.signups, d.casesAdded]));
   return (
@@ -471,6 +560,7 @@ export default function AdminView() {
   const [loginBusy, setLoginBusy] = useState(false);
 
   const [stats, setStats] = useState<AdminStats | null>(null);
+  const [traffic, setTraffic] = useState<TrafficStats | null>(null);
   const [monthlyTrends, setMonthlyTrends] = useState<MonthlyPoint[]>([]);
   const [planBreakdown, setPlanBreakdown] = useState<PlanBreakdown>({
     trial: 0,
@@ -557,6 +647,7 @@ export default function AdminView() {
       const [ov, us] = await Promise.all([
         apiFetch<{
           stats: AdminStats;
+          traffic?: TrafficStats;
           monthlyTrends: MonthlyPoint[];
           planBreakdown: PlanBreakdown;
           expiringTodayList: AdminUserRow[];
@@ -568,6 +659,7 @@ export default function AdminView() {
         })
       ]);
       setStats(ov.stats);
+      setTraffic(ov.traffic || null);
       setMonthlyTrends(ov.monthlyTrends || []);
       setPlanBreakdown(
         ov.planBreakdown || {
@@ -1315,29 +1407,39 @@ export default function AdminView() {
         </div>
       </section>
 
-      {/* Compact Login Traffic Strip */}
+      {/* Compact Live Site Traffic & Login Activity Strip */}
       {stats && (
-        <section className="grid grid-cols-3 gap-2 mb-2.5">
+        <section className="grid grid-cols-2 lg:grid-cols-4 gap-2 mb-2.5">
           {[
             {
-              label: 'Logins Today',
+              label: 'Visitors Today',
+              val: traffic?.todayUnique ?? 0,
+              sub: `${traffic?.todayViews ?? 0} views · Yest: ${traffic?.yesterdayUnique ?? 0}`,
+              tone: 'bg-[#1B2A4A]/10 text-[#1B2A4A]',
+              Icon: Globe
+            },
+            {
+              label: 'Active Today',
               val: stats.loginsToday,
+              sub: 'Advocates opened app',
               tone: 'bg-[#15803D]/10 text-[#15803D]',
               Icon: Activity
             },
             {
               label: 'Active (7d)',
               val: stats.loginsLast7Days,
+              sub: `${traffic?.last7DaysViews ?? 0} site views`,
               tone: 'bg-[#2563EB]/10 text-[#2563EB]',
               Icon: TrendingUp
             },
             {
               label: 'Active (Month)',
               val: stats.loginsThisMonth,
+              sub: `${traffic?.last30DaysViews ?? 0} views (30d)`,
               tone: 'bg-[#D97706]/10 text-[#D97706]',
               Icon: Users
             }
-          ].map(({ label, val, tone, Icon }) => (
+          ].map(({ label, val, sub, tone, Icon }) => (
             <div
               key={label}
               className="nl-card !rounded-[10px] px-2.5 py-2 flex items-center gap-2.5 min-w-0"
@@ -1352,9 +1454,55 @@ export default function AdminView() {
                 <div className="text-[17px] font-semibold text-[#1B2A4A] tabular-nums leading-tight">
                   {val}
                 </div>
+                <div className="text-[11px] text-[#6B7280] tabular-nums truncate">{sub}</div>
               </div>
             </div>
           ))}
+        </section>
+      )}
+
+      {/* 7-Day Site Visitors Chart & Top Pages Today */}
+      {traffic && (
+        <section className="grid grid-cols-1 lg:grid-cols-12 gap-2.5 mb-2.5">
+          <div className="lg:col-span-7 nl-card !rounded-[12px] p-3.5 min-w-0">
+            <DailyVisitorsChart data={traffic.dailyTrend || []} />
+          </div>
+          <div className="lg:col-span-5 nl-card !rounded-[12px] p-3.5 space-y-2 min-w-0">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-[13.5px] font-semibold text-[#1B2A4A]">Top Pages Today</h3>
+              <span className="text-[11.5px] font-semibold text-[#15803D] tabular-nums">
+                {traffic.todayViews} views
+              </span>
+            </div>
+            {(traffic.topPagesToday || []).length === 0 ? (
+              <p className="text-[12px] text-[#4B5563] py-3">
+                No public visits recorded yet today. New visits appear here automatically.
+              </p>
+            ) : (
+              <div className="space-y-1.5">
+                {traffic.topPagesToday.map((p) => {
+                  const maxViews = Math.max(1, traffic.topPagesToday[0]?.views || 1);
+                  const pct = Math.max(6, Math.round((p.views / maxViews) * 100));
+                  return (
+                    <div key={p.path} className="grid grid-cols-[minmax(4rem,1fr)_1fr_auto] items-center gap-2">
+                      <span className="text-[12px] font-semibold text-[#1B2A4A] truncate tabular-nums">
+                        {p.path === '/' ? '/ (Home)' : p.path}
+                      </span>
+                      <div className="h-2 rounded-full bg-[#F3F5FA] overflow-hidden border border-[#E5E8EF]">
+                        <div
+                          className="h-full rounded-full bg-[#1B2A4A] transition-all duration-300"
+                          style={{ width: `${pct}%` }}
+                        />
+                      </div>
+                      <span className="text-[11.5px] font-semibold text-[#4B5563] tabular-nums w-8 text-right">
+                        {p.views}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
         </section>
       )}
 
