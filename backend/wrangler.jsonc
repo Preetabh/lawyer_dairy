@@ -26,6 +26,9 @@
   "version_metadata": {
     "binding": "CF_VERSION"
   },
+  "placement": {
+    "mode": "smart"
+  },
   "observability": {
     "enabled": true,
     "traces": {

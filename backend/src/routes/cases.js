@@ -40,43 +40,97 @@ router.get('/stats', async (req, res, next) => {
     const weekEnd = new Date(todayEnd);
     weekEnd.setDate(weekEnd.getDate() + 7);
 
-    const [
-      totalCases,
-      activeCases,
-      todaysHearings,
-      tomorrowsHearings,
-      missedDates,
-      upcomingWeek,
-      totalClients,
-      pendingReminders,
-      casesForFeesAgg,
-      feeTxnsAgg,
-      sampleCount
-    ] = await Promise.all([
-      Case.countDocuments({ owner }),
-      Case.countDocuments({ owner, status: { $in: ['Active', 'Adjourned', 'Stay'] } }),
-      Case.countDocuments({ owner, nextHearingDate: { $gte: todayStart, $lte: todayEnd } }),
-      Case.countDocuments({ owner, nextHearingDate: { $gte: tomorrowStart, $lte: tomorrowEnd } }),
-      Case.countDocuments({
-        owner,
-        status: { $ne: 'Disposed' },
-        nextHearingDate: { $ne: null, $lt: todayStart }
-      }),
-      Case.countDocuments({ owner, nextHearingDate: { $gt: todayEnd, $lte: weekEnd } }),
-      Client.countDocuments({ owner }),
-      Reminder.countDocuments({ owner, completed: false }),
+    const [caseAggRows, totalClients, pendingReminders, feeTxnsAgg] = await Promise.all([
       Case.aggregate([
         { $match: { owner } },
-        { $group: { _id: null, total: { $sum: { $ifNull: ['$agreedFee', 0] } } } }
+        {
+          $group: {
+            _id: null,
+            totalCases: { $sum: 1 },
+            activeCases: {
+              $sum: {
+                $cond: [{ $in: ['$status', ['Active', 'Adjourned', 'Stay']] }, 1, 0]
+              }
+            },
+            todaysHearings: {
+              $sum: {
+                $cond: [
+                  {
+                    $and: [
+                      { $gte: ['$nextHearingDate', todayStart] },
+                      { $lte: ['$nextHearingDate', todayEnd] }
+                    ]
+                  },
+                  1,
+                  0
+                ]
+              }
+            },
+            tomorrowsHearings: {
+              $sum: {
+                $cond: [
+                  {
+                    $and: [
+                      { $gte: ['$nextHearingDate', tomorrowStart] },
+                      { $lte: ['$nextHearingDate', tomorrowEnd] }
+                    ]
+                  },
+                  1,
+                  0
+                ]
+              }
+            },
+            missedDates: {
+              $sum: {
+                $cond: [
+                  {
+                    $and: [
+                      { $ne: ['$status', 'Disposed'] },
+                      { $ne: ['$nextHearingDate', null] },
+                      { $lt: ['$nextHearingDate', todayStart] }
+                    ]
+                  },
+                  1,
+                  0
+                ]
+              }
+            },
+            upcomingWeek: {
+              $sum: {
+                $cond: [
+                  {
+                    $and: [
+                      { $gt: ['$nextHearingDate', todayEnd] },
+                      { $lte: ['$nextHearingDate', weekEnd] }
+                    ]
+                  },
+                  1,
+                  0
+                ]
+              }
+            },
+            totalAgreed: { $sum: { $ifNull: ['$agreedFee', 0] } },
+            sampleCount: { $sum: { $cond: ['$isSample', 1, 0] } }
+          }
+        }
       ]),
+      Client.countDocuments({ owner }),
+      Reminder.countDocuments({ owner, completed: false }),
       FeeTransaction.aggregate([
         { $match: { owner } },
         { $group: { _id: null, total: { $sum: { $ifNull: ['$amount', 0] } } } }
-      ]),
-      Case.countDocuments({ owner, isSample: true })
+      ])
     ]);
 
-    const totalAgreed = casesForFeesAgg[0]?.total || 0;
+    const cStats = caseAggRows[0] || {};
+    const totalCases = cStats.totalCases || 0;
+    const activeCases = cStats.activeCases || 0;
+    const todaysHearings = cStats.todaysHearings || 0;
+    const tomorrowsHearings = cStats.tomorrowsHearings || 0;
+    const missedDates = cStats.missedDates || 0;
+    const upcomingWeek = cStats.upcomingWeek || 0;
+    const sampleCount = cStats.sampleCount || 0;
+    const totalAgreed = cStats.totalAgreed || 0;
     const totalCollected = feeTxnsAgg[0]?.total || 0;
 
     res.json({

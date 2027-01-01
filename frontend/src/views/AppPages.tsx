@@ -1,25 +1,27 @@
-import React, { useEffect } from 'react';
+import React, { Suspense, lazy, useEffect } from 'react';
 import { AppMount } from '@/components/AppMount';
 import { usePathname } from '@/lib/navigation';
-import LoginView from './LoginView';
-import RegisterView from './RegisterView';
-import ForgotPasswordView from './ForgotPasswordView';
-import DashboardView from './DashboardView';
-import MissedView from './MissedView';
-import CalendarView from './CalendarView';
-import CasesView from './CasesView';
-import CaseNewView from './CaseNewView';
-import CaseDetailView from './CaseDetailView';
-import ClientsView from './ClientsView';
-import DisposedView from './DisposedView';
-import FeesView from './FeesView';
-import HandbookView from './HandbookView';
-import HearingNewView from './HearingNewView';
-import ImportView from './ImportView';
-import ProfileView from './ProfileView';
-import SettingsView from './SettingsView';
-import AdminView from './AdminView';
-import DraftsView from './DraftsView';
+
+// Route-level code splitting: cuts initial JS payload massively on mobile and desktop
+const LoginView = lazy(() => import('./LoginView'));
+const RegisterView = lazy(() => import('./RegisterView'));
+const ForgotPasswordView = lazy(() => import('./ForgotPasswordView'));
+const DashboardView = lazy(() => import('./DashboardView'));
+const MissedView = lazy(() => import('./MissedView'));
+const CalendarView = lazy(() => import('./CalendarView'));
+const CasesView = lazy(() => import('./CasesView'));
+const CaseNewView = lazy(() => import('./CaseNewView'));
+const CaseDetailView = lazy(() => import('./CaseDetailView'));
+const ClientsView = lazy(() => import('./ClientsView'));
+const DisposedView = lazy(() => import('./DisposedView'));
+const FeesView = lazy(() => import('./FeesView'));
+const HandbookView = lazy(() => import('./HandbookView'));
+const HearingNewView = lazy(() => import('./HearingNewView'));
+const ImportView = lazy(() => import('./ImportView'));
+const ProfileView = lazy(() => import('./ProfileView'));
+const SettingsView = lazy(() => import('./SettingsView'));
+const AdminView = lazy(() => import('./AdminView'));
+const DraftsView = lazy(() => import('./DraftsView'));
 
 const ROUTE_TITLES: Record<string, string> = {
   '/': 'CourtRegister — Advocate Diary & Handbook',
@@ -42,6 +44,24 @@ const ROUTE_TITLES: Record<string, string> = {
   '/admin': 'Admin Portal — CourtRegister',
   '/drafts': 'Court Application Drafts — CourtRegister'
 };
+
+function RouteFallback() {
+  return (
+    <div
+      className="fixed top-0 inset-x-0 z-[100] h-[3px] bg-transparent overflow-hidden pointer-events-none"
+      role="progressbar"
+      aria-label="Loading page"
+    >
+      <div
+        className="h-full w-1/2 animate-nl-indeterminate"
+        style={{
+          background: 'linear-gradient(90deg, #1B2A4A 0%, #C9A24B 65%, #D97706 100%)',
+          boxShadow: '0 0 8px rgba(201, 162, 75, 0.7)'
+        }}
+      />
+    </div>
+  );
+}
 
 function normalizePath(pathname: string): string {
   if (!pathname || pathname === '/') return '/';
@@ -111,7 +131,9 @@ function ActiveRouteView() {
 export function SpaApp() {
   return (
     <AppMount>
-      <ActiveRouteView />
+      <Suspense fallback={<RouteFallback />}>
+        <ActiveRouteView />
+      </Suspense>
     </AppMount>
   );
 }

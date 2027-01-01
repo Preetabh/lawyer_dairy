@@ -633,31 +633,18 @@ export default function AdminView() {
     }
   };
 
-  const loadAdmin = useCallback(async () => {
-    if (!isAdmin) {
-      setLoading(false);
-      return;
-    }
-    setLoading(true);
-    setError('');
+  const loadOverview = useCallback(async () => {
+    if (!isAdmin) return;
     try {
-      const params = new URLSearchParams();
-      if (query.trim()) params.set('q', query.trim());
-      if (filterKey && filterKey !== 'all') params.set('filter', filterKey);
-      const [ov, us] = await Promise.all([
-        apiFetch<{
-          stats: AdminStats;
-          traffic?: TrafficStats;
-          monthlyTrends: MonthlyPoint[];
-          planBreakdown: PlanBreakdown;
-          expiringTodayList: AdminUserRow[];
-          expiring3DaysList: AdminUserRow[];
-          recentLogins: AdminUserRow[];
-        }>('/admin/overview', { cache: 'no-store' }),
-        apiFetch<{ users: AdminUserRow[] }>(`/admin/users?${params.toString()}`, {
-          cache: 'no-store'
-        })
-      ]);
+      const ov = await apiFetch<{
+        stats: AdminStats;
+        traffic?: TrafficStats;
+        monthlyTrends: MonthlyPoint[];
+        planBreakdown: PlanBreakdown;
+        expiringTodayList: AdminUserRow[];
+        expiring3DaysList: AdminUserRow[];
+        recentLogins: AdminUserRow[];
+      }>('/admin/overview', { cache: 'no-store' });
       setStats(ov.stats);
       setTraffic(ov.traffic || null);
       setMonthlyTrends(ov.monthlyTrends || []);
@@ -676,6 +663,25 @@ export default function AdminView() {
       setExpiringTodayList(ov.expiringTodayList || []);
       setExpiring3DaysList(ov.expiring3DaysList || []);
       setRecentLogins(ov.recentLogins || []);
+    } catch (err: any) {
+      setError(err.message || 'Could not load admin overview');
+    }
+  }, [isAdmin]);
+
+  const loadUsers = useCallback(async () => {
+    if (!isAdmin) {
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
+    setError('');
+    try {
+      const params = new URLSearchParams();
+      if (query.trim()) params.set('q', query.trim());
+      if (filterKey && filterKey !== 'all') params.set('filter', filterKey);
+      const us = await apiFetch<{ users: AdminUserRow[] }>(`/admin/users?${params.toString()}`, {
+        cache: 'no-store'
+      });
       setUsers(us.users);
     } catch (err: any) {
       setError(err.message || 'Could not load admin portal');
@@ -684,10 +690,22 @@ export default function AdminView() {
     }
   }, [isAdmin, query, filterKey]);
 
+  const loadAdmin = useCallback(async () => {
+    if (!isAdmin) {
+      setLoading(false);
+      return;
+    }
+    await Promise.all([loadOverview(), loadUsers()]);
+  }, [isAdmin, loadOverview, loadUsers]);
+
+  useEffect(() => {
+    if (isAdmin) loadOverview();
+  }, [isAdmin, loadOverview]);
+
   useEffect(() => {
     const t = setTimeout(() => {
-      loadAdmin();
-    }, 180);
+      loadUsers();
+    }, 150);
     return () => clearTimeout(t);
   }, [loadAdmin]);
 

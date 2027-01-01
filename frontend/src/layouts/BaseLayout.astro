@@ -98,6 +98,10 @@ const jsonLd = JSON.stringify({
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
 
+    <!-- Early API DNS/TLS preconnect for faster first request -->
+    <link rel="preconnect" href="https://courtregister-api.courtregister.workers.dev" crossorigin />
+    <link rel="dns-prefetch" href="https://courtregister-api.courtregister.workers.dev" />
+
     <!-- Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
